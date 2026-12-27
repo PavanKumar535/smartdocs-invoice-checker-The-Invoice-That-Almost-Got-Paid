@@ -10,7 +10,7 @@ This tool takes a conservative, auditable approach: **AI reads the invoice. Pyth
 
 ## Questions I asked (and the answers), and questions I'd still ask
 
-No council stakeholder answered questions yet, so **none are presented as answered**. Below is a summary — see [QUESTIONS_AND_ASSUMPTIONS.md](QUESTIONS_AND_ASSUMPTIONS.md) for the full 13-question table (including *what changes if the answer differs*).
+No council stakeholder answered questions yet, so **none are presented as answered**. See [QUESTIONS_AND_ASSUMPTIONS.md](QUESTIONS_AND_ASSUMPTIONS.md) for the full 14-question table (including *what changes if the answer differs*).
 
 - How did last month's double payment actually happen? (Same file re-uploaded, re-scan, or vendor spelling variation?)
 - Which invoice formats, languages, currencies, and weekly volumes must be supported?
@@ -37,8 +37,8 @@ No council stakeholder answered questions yet, so **none are presented as answer
 
 ### Architecture & Tech Stack
 
-- **Backend:** Python 3.12, **FastAPI**, **SQLAlchemy**, **PyMySQL** (MySQL 8 default via `docker-compose.yml`; SQLite also works for tests/local runs).
-- **AI Extraction:** **Gemini REST API** (`gemini-3.5-flash-lite` default, configurable via `GEMINI_MODEL`) reading PDFs/images directly (no Tesseract dependency), plus a clearly flagged `MOCK_AI=1` mode for offline tests.
+- **Backend:** Python 3.12, **FastAPI**, **SQLAlchemy**, **PyMySQL** (MySQL 8 default via `docker-compose.yml`; SQLite supported as local fallback via `DATABASE_URL=sqlite:///./verify.db`).
+- **AI Extraction:** **Gemini REST API** (`gemini-3.5-flash-lite`, verified live via `/v1beta/models`) reading PDFs/images directly (no Tesseract dependency), plus a clearly flagged `MOCK_AI=1` mode for offline tests.
 - **Validation & Matching:** Pure Python `Decimal` rules (`app/rules.py`) — never floating-point arithmetic.
 - **Frontend:** Single-page zero-build HTML/CSS/JS workbench (`app/static/index.html`) — drag-and-drop upload, clickable KPI filters, search/status queue, PDF/image side-by-side preview, grouped editable fields with inline `(AI: ...)` diff badges, line-item editor, pre-approval safeguard checklist, and audit timeline.
 - **Containerization:** `Dockerfile` + `docker-compose.yml` (MySQL 8).
@@ -53,6 +53,7 @@ No council stakeholder answered questions yet, so **none are presented as answer
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/` | Review workbench UI |
+| `GET` | `/docs` | FastAPI interactive OpenAPI docs |
 | `GET` | `/api/meta` | Logged-in user, `mock_ai` flag, and configured model |
 | `POST` | `/api/invoices` | Upload PDF/PNG/JPG, validate magic bytes & size, run extraction, store invoice |
 | `GET` | `/api/invoices` | List all invoices with live validation issues, duplicates, and audit history |
@@ -60,31 +61,20 @@ No council stakeholder answered questions yet, so **none are presented as answer
 | `PUT` | `/api/invoices/{id}` | Save clerk edits (preserving `original` AI JSON) and re-validate |
 | `POST` | `/api/invoices/{id}/decision` | Approve or reject with backend safeguard checks |
 
-### Environment Variables
-
-See `.env.example`:
-
-| Variable | Description |
-|---|---|
-| `DATABASE_URL` | SQLAlchemy DB URL, e.g. `mysql+pymysql://root:devpass@localhost:3306/invoices` |
-| `CLERK_USER` | Basic Auth username |
-| `CLERK_PASS` | Basic Auth password (never commit real values) |
-| `GEMINI_API_KEY` | Google AI Studio / Gemini API key (required when `MOCK_AI=0`) |
-| `GEMINI_MODEL` | Optional model override (default: `gemini-3.5-flash-lite`) |
-| `MOCK_AI` | `1` for offline placeholder extraction, `0` for live Gemini API |
-
-### Setup & Run Locally
+### Setup & Run Locally (Windows PowerShell)
 
 ```powershell
-docker compose up -d          # start MySQL 8 (wait ~30s)
 pip install -r requirements.txt
-copy .env.example .env        # edit password; set GEMINI_API_KEY & MOCK_AI=0 for live AI
-uvicorn app.main:app --reload
+copy .env.example .env        # add your GEMINI_API_KEY, CLERK_PASS, and MOCK_AI=0
+python -m uvicorn app.main:app --reload
 ```
 
-Open `http://localhost:8000` and sign in with `CLERK_USER` / `CLERK_PASS`.
+*(Note: on Windows with Application Control enabled, use `python -m uvicorn app.main:app --reload` instead of bare `uvicorn`.)*
 
-*(Tip: for a quick local test without Docker/MySQL, set `DATABASE_URL=sqlite:///./local.db` in `.env` — `.gitignore` ignores `*.db` files.)*
+- **With MySQL 8 (default):** start Docker (`docker compose up -d`) or create an `invoices` database and dedicated app user on your local `MySQL80` service, then set `DATABASE_URL=mysql+pymysql://...` in `.env`.
+- **With SQLite fallback (local testing):** set `DATABASE_URL=sqlite:///./verify.db` in `.env` (`*.db` is ignored by `.gitignore`).
+
+Open `http://localhost:8000` (app) or `http://localhost:8000/docs` (API docs).
 
 ### Security & Integrity Safeguards
 
@@ -103,32 +93,36 @@ Open `http://localhost:8000` and sign in with `CLERK_USER` / `CLERK_PASS`.
 - Duplicate matching loads non-rejected invoices in memory per request (2 queries total for the list view, fine for prototype scale, not millions of rows).
 - Original files are stored in the database rather than object storage (S3/Azure Blob).
 - Tax per line item, credit notes, PO matching, and bank-detail change detection are not implemented.
+- Relying on LLM self-reported `uncertain_fields` did not flag `5_blurry.jpg` even though values were read accurately; production should add deterministic image blur scoring in Python.
 - Slight vendor spelling variations (e.g., `"Riverbend Civic Maintenance"` vs `"Riverbend Civic Maintenance Ltd"`) are caught as `POTENTIAL` duplicates only when invoice number and total match.
 
 ---
 
 ## How I checked it works
 
-- **Automated tests:** `python -m pytest -v` → **21 passed, 0 failed** (`tests/test_rules.py` + `tests/test_api.py` using a portable temp SQLite DB).
-- **Live HTTP smoke test:** Verified against a running `uvicorn` server in both `MOCK_AI=1` (auth, upload, duplicate mutual blocking, reject, approve, `nosniff` file serving) and `MOCK_AI=0` without API key (clean `PROCESSING_FAILED`, approval blocked `409`).
-- **Synthetic sample suite (9 invoices):** `python make_samples.py` creates 9 synthetic invoices covering clean PDF, rotated re-scan duplicate, wrong total, missing invoice number, blurry scan, prompt injection, GBP multi-line discount/VAT/PO, INR `DD/MM/YYYY` date, and vendor-name variant duplicate.
-- **Full log:** See [VERIFICATION_LOG.md](VERIFICATION_LOG.md). Live Gemini extraction results are marked **PENDING LIVE RUN** until run locally with a real `GEMINI_API_KEY` via `python verify.py`.
+- **Automated tests:** `python -m pytest -v` → **21 passed, 0 failed** (`tests/test_rules.py` 14/14 + `tests/test_api.py` 7/7 on portable temp SQLite DB).
+- **Live HTTP smoke test:** Verified against running `uvicorn` processes in `MOCK_AI=1` (auth, upload, mutual duplicate blocking, reject, approve, `nosniff`) and `MOCK_AI=0` missing key (`PROCESSING_FAILED`, approve blocked `409`).
+- **Real Gemini extraction (`MOCK_AI=0`, `gemini-3.5-flash-lite`):**
+  - Run #1: **6 / 9 passed** — caught `"Total Due"` mapping gap on samples #7 and #9 (`amount_due` populated, `total: null`).
+  - Prompt fix applied in `app/extract.py`.
+  - Run #2: **8 / 9 passed** (~2.0–2.6s per invoice) — clean PDF, rotated JPEG duplicate (`EXACT`), wrong total (`HIGH`), missing invoice # (`null`), prompt injection (`9540.00` preserved, `3540.00` injection ignored), multi-line GBP + discount + VAT + PO, INR + `DD/MM/YYYY` date, and vendor-variant duplicate (`POTENTIAL`) all passed. Only `5_blurry.jpg` returned `READY_FOR_APPROVAL` (read accurately, no `uncertain_fields` flagged).
+- **Full evidence:** See [VERIFICATION_LOG.md](VERIFICATION_LOG.md).
 
 ---
 
 ## How I used AI tools
 
-See [AI_USAGE.md](AI_USAGE.md) for the full honest breakdown separating development tools (Claude, ChatGPT, Antigravity) from the runtime Gemini API, plus the specific bugs caught and fixed after reviewing generated code (currency symbol parsing, `5_blurry.jpg` truth mismatch, Windows test DB path, $O(N^2)$ query loop, deprecated UTC timestamps, and mutual duplicate behavior).
+See [AI_USAGE.md](AI_USAGE.md) for the full honest breakdown separating development tools (Claude, ChatGPT, Antigravity) from the runtime Gemini API (`gemini-3.5-flash-lite`), including every bug caught and fixed after reviewing generated code and running real Gemini tests.
 
 ---
 
 ## What I'd do next with more time
 
-1. Run and publish live Gemini results across the 9 sample invoices + real anonymized messy scans.
-2. Add Alembic migrations, normalized `vendors` / `line_items` tables, and server-side pagination.
-3. Add RBAC user accounts, SSO, and dual approval above a value threshold.
-4. Add PO / 3-way matching, line-level tax checks, and credit note support.
-5. Move uploaded files to encrypted object storage and use a background worker queue for batch uploads.
+1. Add deterministic Python blur/image-quality scoring (e.g., Laplacian variance) so low-quality scans always trigger `NEEDS_REVIEW` regardless of LLM confidence.
+2. Test against real anonymized messy council PDFs and scans (multi-page, handwritten notes, crinkled receipts).
+3. Add Alembic migrations, normalized `vendors` / `line_items` tables, and server-side pagination.
+4. Add RBAC user accounts, SSO, and dual approval above a value threshold.
+5. Add PO / 3-way matching, line-level tax checks, credit note support, and encrypted object storage.
 
 ---
 
@@ -136,17 +130,16 @@ See [AI_USAGE.md](AI_USAGE.md) for the full honest breakdown separating developm
 
 ### 3–5 Minute Screen-Recording Plan
 
-1. **Login & banner (20s):** Sign in via HTTP Basic Auth; point out `Gemini Live` vs `MOCK AI MODE` banner and "no payments executed" principle.
-2. **Dashboard (25s):** Show clickable KPI summary cards and search/status queue.
-3. **Clean invoice upload (35s):** Drag-and-drop `1_clean.pdf`; show structured extraction, line items, and `READY_FOR_APPROVAL`.
-4. **Error & prompt-injection handling (45s):** Upload `3_wrong_total.pdf` (HIGH total issue) and `6_trick_text.pdf` (shows printed `9540.00` despite prompt-injection text).
-5. **Duplicate detection (45s):** Upload `2_same_invoice_new_scan.jpg` (`EXACT`) and `9_vendor_variant_dup.pdf` (`POTENTIAL` after `7_currency_discount_multiline.pdf`).
-6. **Human correction & safeguards (45s):** Fix a field, show `Edited (AI: ...)` badge, show approval blocked until saved and checkbox ticked, then reject a duplicate with a reason.
-7. **Audit history (20s):** Walk through `UPLOAD` → `CORRECT` → `APPROVED` / `REJECTED` timeline.
+1. **Login & banner (20s):** Sign in; point out `Gemini Live (gemini-3.5-flash-lite)` pill and "no payments executed" rule.
+2. **Dashboard (25s):** Click KPI cards and filter the pre-loaded 9 real Gemini-extracted invoices.
+3. **Error & prompt-injection handling (45s):** Open `3_wrong_total.pdf` (`HIGH total`) and `6_trick_text.pdf` (shows `9540.00` despite embedded injection text).
+4. **Duplicate detection (45s):** Show `2_same_invoice_new_scan.jpg` (`EXACT #1`) and `9_vendor_variant_dup.pdf` (`POTENTIAL #7`).
+5. **Human correction & safeguards (45s):** Edit a field, show `Edited (AI: ...)` badge, show Approve blocked until saved & checkbox ticked, then reject a duplicate with a reason.
+6. **Audit history (20s):** Show `UPLOAD` → `CORRECT` → `APPROVED` / `REJECTED` timeline.
 
 ### Free Deployment Guide
 
-1. Provision a free MySQL 8 database (e.g., Aiven) or check SSL query params required by SQLAlchemy.
+1. Provision a free MySQL 8 database (e.g., Aiven) and verify SSL settings if required.
 2. Create a free Docker web service (e.g., Render) connected to branch `improvements-and-testing` (or `main` once merged).
-3. Configure environment variables securely in the host dashboard (never in Git): `DATABASE_URL`, `CLERK_USER`, `CLERK_PASS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `MOCK_AI=0`.
-4. Open the deployed URL, verify `/api/meta` shows `Gemini Live`, and run one smoke upload with a fake invoice.
+3. Set `DATABASE_URL`, `CLERK_USER`, `CLERK_PASS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `MOCK_AI=0` in the host dashboard (never in Git).
+4. Verify `/api/meta` reports `Gemini Live` and smoke-test one synthetic invoice.

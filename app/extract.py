@@ -19,8 +19,8 @@ Return a single JSON object with keys:
 - subtotal (string or null)
 - tax (string or null)
 - discount (string or null)
-- total (string or null)
-- amount_due (string or null)
+- total (string or null; copy the final invoice total printed next to labels like "Total", "Grand Total", or "Total Due" — if only "Total Due" is printed, copy it here as well as in amount_due)
+- amount_due (string or null; copy if printed as "Amount Due", "Total Due", or "Balance Due")
 - uncertain_fields (list of field names that are blurry, skewed, faint, cut off, or ambiguous)
 
 Copy numbers as printed strings (never calculate, fix math errors, or guess missing values).
