@@ -1,2 +1,9 @@
 .env
-samples
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+.pytest_cache/
+.git/

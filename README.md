@@ -4,7 +4,7 @@
 
 A city council accounts team processes hundreds of supplier invoices every week as PDFs and scans. Staff retype values into the payment system by hand, so typos slip through — and last month an invoice was paid twice.
 
-This tool takes a conservative, auditable approach: **AI reads the invoice. Python validates the maths and flags duplicates. The human clerk decides.** The tool never auto-approves an invoice and never sends money.
+This tool takes a conservative, auditable approach: **AI reads the invoice. Python validates the maths, scan quality, and duplicates. The human clerk decides.** The tool never auto-approves an invoice and never sends money.
 
 ---
 
@@ -29,7 +29,7 @@ No council stakeholder answered questions yet, so **none are presented as answer
 - Invoice numbers are unique per normalized vendor name (`norm(vendor_name)|norm(invoice_number)`).
 - No integration with historical payment records or ERP; duplicate checks run inside this tool only.
 - Credit notes / negative totals are out of scope (`total` must be `> 0`).
-- One clerk login (HTTP Basic Auth), one confirmation checkbox, no automatic payment execution.
+- One clerk login (HTTP Basic Auth or signed `HttpOnly` cookie), one confirmation checkbox, no automatic payment execution.
 
 ---
 
@@ -37,88 +37,102 @@ No council stakeholder answered questions yet, so **none are presented as answer
 
 ### Architecture & Tech Stack
 
-- **Backend:** Python 3.12, **FastAPI**, **SQLAlchemy**, **PyMySQL** (MySQL 8 default via `docker-compose.yml`; SQLite supported as local fallback via `DATABASE_URL=sqlite:///./verify.db`).
+- **Backend:** Python 3.12, **FastAPI**, **SQLAlchemy**, **PyMySQL** (MySQL 8 default via `docker-compose.yml`), **psycopg2-binary** (for Render PostgreSQL), and SQLite local fallback (`DATABASE_URL=sqlite:///./verify.db`).
 - **AI Extraction:** **Gemini REST API** (`gemini-3.5-flash-lite`, verified live via `/v1beta/models`) reading PDFs/images directly (no Tesseract dependency), plus a clearly flagged `MOCK_AI=1` mode for offline tests.
-- **Validation & Matching:** Pure Python `Decimal` rules (`app/rules.py`) — never floating-point arithmetic.
-- **Frontend:** Single-page zero-build HTML/CSS/JS workbench (`app/static/index.html`) — drag-and-drop upload, clickable KPI filters, search/status queue, PDF/image side-by-side preview, grouped editable fields with inline `(AI: ...)` diff badges, line-item editor, pre-approval safeguard checklist, and audit timeline.
-- **Containerization:** `Dockerfile` + `docker-compose.yml` (MySQL 8).
+- **Deterministic Rules (`app/rules.py`):** Pure Python `Decimal` arithmetic, strict currency parsing (`₹`, `$`, `£`, `€`, ISO codes, Indian/standard comma grouping), exact/potential duplicate matching, and **pure-Pillow Laplacian edge-variance blur detection** (`BLUR_THRESHOLD=200.0`).
+- **Interviewer Demo Mode (`app/demo_seed.py`):** Clicking **"Explore Demo Application"** creates a signed read-only `HttpOnly` demo session showing all 9 synthetic invoices with live Python checks and duplicate links — zero clerk credentials revealed and all write endpoints blocked with `403`.
+- **Frontend (`app/static/index.html`):** Zero-build, XSS-safe enterprise light-theme SaaS workspace with sidebar navigation (`Overview`, `Invoice Inbox`, `Needs Review`, `Duplicates`, `Vendors`, `Processing History`, `Settings`), global search (`/`), notifications popover, upload modal (`U`) with honest elapsed-time processing states, and a **viewport-locked responsive split-screen review workbench** (`55%/45%` desktop, `50%/50%` tablet, vertical stack on mobile) with zoom, rotate, reset, open, download, jump chips, ordered sections (`1 → 8`), and independent scrolling.
+- **Container & Blueprint:** `Dockerfile` (includes `samples/` for demo previews), `docker-compose.yml` (MySQL 8), and `render.yaml` (Render Blueprint with `/health` check).
 
 ### Database Design
 
-- **`invoices` table:** `id`, `filename`, `mime`, `file` (`LONGBLOB` on MySQL / `LargeBinary` fallback), SHA-256 `hash` (indexed), `data` (JSON, clerk-edited), `original` (JSON, untouched AI output), `status`, `approved_key` (`UNIQUE` constraint blocking concurrent double approval of the same vendor + invoice number), `created_at` (UTC).
+- **`invoices` table:** `id`, `filename`, `mime`, `file` (`LONGBLOB` on MySQL / `LargeBinary` fallback), SHA-256 `hash` (indexed), `data` (JSON, clerk-edited), `original` (JSON, untouched AI output), `status`, `approved_key` (`UNIQUE` constraint blocking concurrent double approval), `created_at` (UTC).
 - **`audit_logs` table:** `id`, `invoice_id` (indexed), `who`, `action` (`UPLOAD`, `CORRECT`, `APPROVED`, `REJECTED`), `detail` (JSON diff/comment), `at` (UTC).
+- **Production DB note:** Local SQLite is fine for development, **not** persistent on ephemeral free hosting. `render.yaml` provisions Render's free PostgreSQL (`smartdocs-db`), and `app/main.py` automatically normalizes `postgres://` / `postgresql://` to `postgresql+psycopg2://`. *(Render free PostgreSQL databases expire after **30 days**, with a 14-day grace period.)*
 
-### Core API Endpoints (all require HTTP Basic Auth)
+### Core API Endpoints
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/` | Review workbench UI |
-| `GET` | `/docs` | FastAPI interactive OpenAPI docs |
-| `GET` | `/api/meta` | Logged-in user, `mock_ai` flag, and configured model |
-| `POST` | `/api/invoices` | Upload PDF/PNG/JPG, validate magic bytes & size, run extraction, store invoice |
-| `GET` | `/api/invoices` | List all invoices with live validation issues, duplicates, and audit history |
-| `GET` | `/api/invoices/{id}/file` | Serve original file inline with `X-Content-Type-Options: nosniff` |
-| `PUT` | `/api/invoices/{id}` | Save clerk edits (preserving `original` AI JSON) and re-validate |
-| `POST` | `/api/invoices/{id}/decision` | Approve or reject with backend safeguard checks |
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/health` | Public | Health check (`{"status": "ok"}`) |
+| `GET` | `/` | Public | Sign-in / Demo landing + SPA shell (contains zero invoice data) |
+| `GET` | `/api/session` | Public | Safe auth status (`authenticated`, `role`, `demo_enabled`, `mock_ai`, `model`) |
+| `POST` | `/api/auth/login` | Public | Verifies clerk credentials (`compare_digest`) & sets `HttpOnly` signed cookie |
+| `POST` | `/api/auth/logout` | Public | Clears session cookie |
+| `POST` | `/api/demo/start` | Public (if `DEMO_ENABLED=1`) | Starts isolated read-only demo session (`role="demo"`) |
+| `GET` | `/api/meta` | Clerk or Demo | Active account, role, `demo_mode`, `mock_ai`, and model |
+| `GET` | `/api/invoices` | Clerk or Demo | Lists DB invoices (clerk) or 9 isolated synthetic demo invoices (demo) |
+| `GET` | `/api/invoices/{id}/file` | Clerk or Demo | Serves original PDF/PNG/JPG with `X-Content-Type-Options: nosniff` |
+| `POST` | `/api/invoices` | **Clerk only (`403` demo)** | Uploads PDF/PNG/JPG, runs Gemini extraction + blur check + saves invoice |
+| `PUT` | `/api/invoices/{id}` | **Clerk only (`403` demo)** | Saves clerk edits (preserving `original` AI JSON) & re-validates |
+| `POST` | `/api/invoices/{id}/decision` | **Clerk only (`403` demo)** | Approves/rejects with backend safeguard checks |
 
 ### Setup & Run Locally (Windows PowerShell)
 
 ```powershell
 pip install -r requirements.txt
-copy .env.example .env        # add your GEMINI_API_KEY, CLERK_PASS, and MOCK_AI=0
+copy .env.example .env        # set CLERK_PASS, GEMINI_API_KEY, and MOCK_AI=0
 python -m uvicorn app.main:app --reload
 ```
 
 *(Note: on Windows with Application Control enabled, use `python -m uvicorn app.main:app --reload` instead of bare `uvicorn`.)*
 
-- **With MySQL 8 (default):** start Docker (`docker compose up -d`) or create an `invoices` database and dedicated app user on your local `MySQL80` service, then set `DATABASE_URL=mysql+pymysql://...` in `.env`.
-- **With SQLite fallback (local testing):** set `DATABASE_URL=sqlite:///./verify.db` in `.env` (`*.db` is ignored by `.gitignore`).
-
-Open `http://localhost:8000` (app) or `http://localhost:8000/docs` (API docs).
+- **Database:** MySQL 8 is the default in `.env.example` / `docker-compose.yml`. For local dev without Docker/MySQL, set `DATABASE_URL=sqlite:///./verify.db` in `.env`.
+- **Demo access:** Open `http://localhost:8000` and click **"Explore Demo Application"** (no clerk password required; set `DEMO_ENABLED=0` to disable).
+- **Environment variables:** `DATABASE_URL`, `CLERK_USER`, `CLERK_PASS`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `MOCK_AI` (`0` live / `1` mock), `DEMO_ENABLED` (`1` on / `0` off), `SESSION_SECRET` (auto-generated if omitted), `BLUR_THRESHOLD` (default `200`).
 
 ### Security & Integrity Safeguards
 
-- Invoice text is treated as untrusted data; prompt instructs Gemini to ignore embedded instructions.
-- `mock` flag returned by AI JSON is stripped server-side.
+- Real clerk authentication uses `secrets.compare_digest`, HTTP Basic Auth or `HttpOnly` `SameSite=Lax` signed cookies (`Secure` over HTTPS).
+- Demo users are completely isolated to read-only synthetic data in memory — **zero** access to production rows and `403` on all write endpoints.
+- Invoice text is treated as untrusted data; prompt defends against injection; `mock` flag returned by AI JSON is stripped server-side.
 - Magic-byte MIME verification + 10 MB upload cap + sanitized filename headers + `X-Content-Type-Options: nosniff`.
-- Constant-time credential check (`secrets.compare_digest`).
-- XSS-safe DOM rendering (strictly `createElement` + `textContent`, zero `innerHTML`).
+- XSS-safe DOM rendering (strictly `createElement` + `textContent`; single `innerHTML` usage is static internal SVG paths).
 - Database `UNIQUE` constraint on `approved_key` prevents race-condition double approval.
-- API keys are never hardcoded, logged, or returned in error payloads.
 
 ### Known Limits
 
 - Single shared clerk login (no SSO/RBAC or two-person approval threshold).
 - No Alembic migrations, pagination, or separate vendor/line-item relational tables.
-- Duplicate matching loads non-rejected invoices in memory per request (2 queries total for the list view, fine for prototype scale, not millions of rows).
+- Duplicate matching loads non-rejected invoices in memory per request (2 queries total).
 - Original files are stored in the database rather than object storage (S3/Azure Blob).
 - Tax per line item, credit notes, PO matching, and bank-detail change detection are not implemented.
-- Relying on LLM self-reported `uncertain_fields` did not flag `5_blurry.jpg` even though values were read accurately; production should add deterministic image blur scoring in Python.
-- Slight vendor spelling variations (e.g., `"Riverbend Civic Maintenance"` vs `"Riverbend Civic Maintenance Ltd"`) are caught as `POTENTIAL` duplicates only when invoice number and total match.
+- Image blur detection runs on PNG/JPEG scans only (not embedded PDF raster images yet).
+- Render free PostgreSQL expires after 30 days and free web services spin down after inactivity.
+
+### Deployment (Render Blueprint)
+
+> **Status:** `render.yaml` and `Dockerfile` are ready and tested locally, **not yet deployed publicly** (requires your Render account login and secret environment variables).
+
+1. Sign in at https://render.com/ and click **New → Blueprint**.
+2. Connect `https://github.com/PavanKumar535/smartdocs-invoice-checker-The-Invoice-That-Almost-Got-Paid` (branch `improvements-and-testing`).
+3. Render reads `render.yaml`, provisions `smartdocs-db` (free PostgreSQL) + Docker web service with `/health`.
+4. Fill in the secret env vars (`sync: false`): `CLERK_USER`, `CLERK_PASS`, and your `GEMINI_API_KEY`.
+5. Deploy, open the public `https://<your-service>.onrender.com`, click **Explore Demo Application**, and verify `/health` and invoice `#9`, `#2`, `#6`, `#5`, `#4`.
 
 ---
 
 ## How I checked it works
 
-- **Automated tests:** `python -m pytest -v` → **21 passed, 0 failed** (`tests/test_rules.py` 14/14 + `tests/test_api.py` 7/7 on portable temp SQLite DB).
-- **Live HTTP smoke test:** Verified against running `uvicorn` processes in `MOCK_AI=1` (auth, upload, mutual duplicate blocking, reject, approve, `nosniff`) and `MOCK_AI=0` missing key (`PROCESSING_FAILED`, approve blocked `409`).
+- **Automated tests (`python -m pytest -v`):** **24 passed, 0 failed** (`tests/test_rules.py` 15/15 + `tests/test_api.py` 9/9 — covering rules, currency parsing, Laplacian blur detection, auth, demo isolation, `403` write blocks, DB URL normalization, and mocked Gemini failures).
+- **JavaScript & XSS check:** `node --check` exited `0`; verified single static SVG `innerHTML` usage.
 - **Real Gemini extraction (`MOCK_AI=0`, `gemini-3.5-flash-lite`):**
-  - Run #1: **6 / 9 passed** — caught `"Total Due"` mapping gap on samples #7 and #9 (`amount_due` populated, `total: null`).
-  - Prompt fix applied in `app/extract.py`.
-  - Run #2: **8 / 9 passed** (~2.0–2.6s per invoice) — clean PDF, rotated JPEG duplicate (`EXACT`), wrong total (`HIGH`), missing invoice # (`null`), prompt injection (`9540.00` preserved, `3540.00` injection ignored), multi-line GBP + discount + VAT + PO, INR + `DD/MM/YYYY` date, and vendor-variant duplicate (`POTENTIAL`) all passed. Only `5_blurry.jpg` returned `READY_FOR_APPROVAL` (read accurately, no `uncertain_fields` flagged).
-- **Full evidence:** See [VERIFICATION_LOG.md](VERIFICATION_LOG.md).
+  - **Run #1:** `6 / 9` passed — caught `"Total Due"` → `amount_due` mapping gap (`total: null`) on #7 & #9.
+  - **Run #2:** `8 / 9` passed — fixed prompt mapping in `app/extract.py`; `5_blurry.jpg` was read accurately with `uncertain_fields: []`.
+  - **Run #3:** **`9 / 9` passed** (~1.73–2.95s per invoice) — added deterministic Pillow Laplacian blur check (`BLUR_THRESHOLD=200.0`: sharp `424.27–603.52` vs. blurry `112.85`), flagging `5_blurry.jpg` as `NEEDS_REVIEW` and blocking approval (`422`) without a clerk comment.
+- **Full evidence (all 3 runs preserved honestly):** See [VERIFICATION_LOG.md](VERIFICATION_LOG.md).
 
 ---
 
 ## How I used AI tools
 
-See [AI_USAGE.md](AI_USAGE.md) for the full honest breakdown separating development tools (Claude, ChatGPT, Antigravity) from the runtime Gemini API (`gemini-3.5-flash-lite`), including every bug caught and fixed after reviewing generated code and running real Gemini tests.
+See [AI_USAGE.md](AI_USAGE.md) for the full honest breakdown separating development tools (Claude, ChatGPT, Antigravity) from the runtime Gemini API (`gemini-3.5-flash-lite`), including every bug caught and fixed after reviewing generated code and running live Gemini tests.
 
 ---
 
 ## What I'd do next with more time
 
-1. Add deterministic Python blur/image-quality scoring (e.g., Laplacian variance) so low-quality scans always trigger `NEEDS_REVIEW` regardless of LLM confidence.
+1. Extend deterministic blur/quality detection to rasterized pages inside scanned PDFs.
 2. Test against real anonymized messy council PDFs and scans (multi-page, handwritten notes, crinkled receipts).
 3. Add Alembic migrations, normalized `vendors` / `line_items` tables, and server-side pagination.
 4. Add RBAC user accounts, SSO, and dual approval above a value threshold.
@@ -126,20 +140,11 @@ See [AI_USAGE.md](AI_USAGE.md) for the full honest breakdown separating developm
 
 ---
 
-## Demo: *(not yet recorded — see plan below)*
+## Demo: *(not yet recorded — see 3–5 minute script below)*
 
-### 3–5 Minute Screen-Recording Plan
-
-1. **Login & banner (20s):** Sign in; point out `Gemini Live (gemini-3.5-flash-lite)` pill and "no payments executed" rule.
-2. **Dashboard (25s):** Click KPI cards and filter the pre-loaded 9 real Gemini-extracted invoices.
-3. **Error & prompt-injection handling (45s):** Open `3_wrong_total.pdf` (`HIGH total`) and `6_trick_text.pdf` (shows `9540.00` despite embedded injection text).
-4. **Duplicate detection (45s):** Show `2_same_invoice_new_scan.jpg` (`EXACT #1`) and `9_vendor_variant_dup.pdf` (`POTENTIAL #7`).
-5. **Human correction & safeguards (45s):** Edit a field, show `Edited (AI: ...)` badge, show Approve blocked until saved & checkbox ticked, then reject a duplicate with a reason.
-6. **Audit history (20s):** Show `UPLOAD` → `CORRECT` → `APPROVED` / `REJECTED` timeline.
-
-### Free Deployment Guide
-
-1. Provision a free MySQL 8 database (e.g., Aiven) and verify SSL settings if required.
-2. Create a free Docker web service (e.g., Render) connected to branch `improvements-and-testing` (or `main` once merged).
-3. Set `DATABASE_URL`, `CLERK_USER`, `CLERK_PASS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `MOCK_AI=0` in the host dashboard (never in Git).
-4. Verify `/api/meta` reports `Gemini Live` and smoke-test one synthetic invoice.
+1. **Landing & Demo Access (20s):** Open the app (no personal credentials needed) and click **Explore Demo Application**; highlight `DEMO MODE (Read-Only Synthetic Data)`.
+2. **Overview Dashboard (25s):** Point out real KPIs, per-currency Value Under Review (GBP & INR kept separate), breakdown bars, and Recent Activity.
+3. **Upload & Live AI vs Rules (40s):** Briefly explain (as clerk) drag-and-drop upload with elapsed-time stages and *"AI reads, Python checks, the clerk decides."*
+4. **Error, Blur & Prompt-Injection Checks (60s):** Open `3_wrong_total.pdf` (`HIGH total`), `5_blurry.jpg` (`sharpness 112.85 < 200` → `NEEDS_REVIEW`), `4_no_number.png` (`null` invoice #), and `6_trick_text.pdf` (`9540.00` kept despite prompt injection).
+5. **Exact & Potential Duplicate Detection (45s):** Open `2_same_invoice_new_scan.jpg` (`EXACT #1`) and `9_vendor_variant_dup.pdf` (`POTENTIAL #7`, click **Open `#7`** side-by-side).
+6. **Split-Screen Safeguards & Audit History (45s):** Show the 55/45 independent scrolling layout, zoom/rotate/download controls, ordered sections `1 → 8`, disabled approve rules, and Audit Timeline.

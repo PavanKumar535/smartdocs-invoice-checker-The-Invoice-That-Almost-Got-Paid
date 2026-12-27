@@ -151,3 +151,61 @@ def test_invalid_ai_json_and_mock_flag_stripped(monkeypatch):
     )
     v2 = up("real_no_mock.pdf", b"%PDF-1.4 real-co").json()
     assert "mock" not in v2["data"]
+
+
+def test_health_session_and_demo_isolation():
+    from fastapi.testclient import TestClient as TC
+    anon = TC(app)
+
+    # Health check is public and leaks no secrets
+    h = anon.get("/health")
+    assert h.status_code == 200 and h.json() == {"status": "ok"}
+
+    # Unauthenticated session exposes only safe flags
+    s = anon.get("/api/session").json()
+    assert s["authenticated"] is False and s["demo_enabled"] is True
+
+    # Start read-only demo session without clerk credentials
+    assert anon.post("/api/demo/start").status_code == 200
+    demo_meta = anon.get("/api/meta").json()
+    assert demo_meta["demo_mode"] is True and demo_meta["role"] == "demo"
+
+    demo_invs = anon.get("/api/invoices").json()
+    assert len(demo_invs) == 9
+    by_id = {i["id"]: i for i in demo_invs}
+    # Blurry sample #5 MUST now be NEEDS_REVIEW via deterministic image sharpness check
+    assert by_id[5]["status"] == "NEEDS_REVIEW"
+    assert by_id[5]["data"]["image_quality"]["blurry"] is True
+    # Duplicate links intact
+    assert any(d["kind"] == "EXACT" and d["id"] == 1 for d in by_id[2]["duplicates"])
+    assert any(d["kind"] == "POTENTIAL" and d["id"] == 7 for d in by_id[9]["duplicates"])
+    # Demo PDF/image preview serves cleanly
+    assert anon.get("/api/invoices/9/file").status_code == 200
+    assert anon.get("/api/invoices/5/file").status_code == 200
+
+    # Demo user strictly blocked (403) from mutating anything
+    assert anon.post("/api/invoices", files={"file": ("x.pdf", b"%PDF-1.4 x")}).status_code == 403
+    assert anon.put("/api/invoices/1", json=by_id[1]["data"]).status_code == 403
+    assert anon.post("/api/invoices/1/decision", json={"approve": True, "confirmed": True}).status_code == 403
+
+    # Logout clears demo access
+    assert anon.post("/api/auth/logout").status_code == 200
+    assert anon.get("/api/invoices").status_code == 401
+
+
+def test_clerk_cookie_login_and_db_url_normalization():
+    from app.main import _normalize_db_url
+    from fastapi.testclient import TestClient as TC
+
+    assert _normalize_db_url("postgres://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
+    assert _normalize_db_url("postgresql://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
+    assert _normalize_db_url("mysql+pymysql://u:p@h/db") == "mysql+pymysql://u:p@h/db"
+    assert _normalize_db_url("sqlite:///./verify.db") == "sqlite:///./verify.db"
+
+    c2 = TC(app)
+    assert c2.post("/api/auth/login", json={"username": "c", "password": "wrong"}).status_code == 401
+    assert c2.post("/api/auth/login", json={"username": "c", "password": "p"}).status_code == 200
+    assert c2.get("/api/meta").json()["role"] == "clerk"
+    assert c2.post("/api/auth/logout").status_code == 200
+    assert c2.get("/api/meta").status_code == 401
+

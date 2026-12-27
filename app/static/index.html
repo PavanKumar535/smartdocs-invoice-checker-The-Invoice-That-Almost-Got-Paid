@@ -979,25 +979,125 @@
   @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
   /* ================= RESPONSIVE ================= */
+  html, body { overflow-x: hidden; }
+  .main-col { overflow-x: hidden; }
+  .auth-screen {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+    background: var(--bg);
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-md);
+    padding: 28px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .auth-brand { display: flex; align-items: center; gap: 11px; }
+  .auth-brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .auth-brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .auth-tagline {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-2);
+    padding: 10px 12px;
+    border-radius: var(--r-md);
+    background: var(--surface-sub);
+    border: 1px solid var(--border);
+  }
+  .auth-form { display: flex; flex-direction: column; gap: 10px; }
+  .auth-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .auth-form input { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); font-size: 13px; }
+  .auth-divider {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-2);
+  }
+  .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .auth-demo-box {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 12px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--accent-bd);
+    background: var(--accent-soft);
+  }
+  .auth-demo-box p { margin: 0; font-size: 12px; color: #1e40af; line-height: 1.45; }
+  .demo-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+    background: var(--accent-soft); border: 1px solid var(--accent-bd); color: #1d4ed8;
+    white-space: nowrap;
+  }
   @media (max-width: 1023px) {
     .sidebar { transform: translateX(-100%); }
     .sidebar.open { transform: translateX(0); box-shadow: var(--shadow-md); }
     .main-col { margin-left: 0; }
     .menu-btn { display: inline-flex; }
     .mode-chip .mode-label-full { display: none; }
-    .topbar { padding: 0 14px; }
+    .topbar { padding: 0 12px; gap: 8px; }
     .content { padding: 16px 14px 40px; }
     .topbar-search { max-width: none; margin-left: 0; }
+  }
+  @media (max-width: 767px) {
+    .btn { min-height: 36px; }
+    .btn-sm { min-height: 32px; }
+    .icon-btn, .menu-btn { width: 36px; height: 36px; }
   }
   @media (max-width: 560px) {
     .user-chip .user-name { display: none; }
     .topbar-title { display: none; }
     .kbd { display: none; }
+    .topbar-actions { gap: 4px; }
+    #topUploadBtn .upload-label { display: none; }
   }
 </style>
 </head>
 <body>
-<div class="shell">
+<section id="authScreen" class="auth-screen hidden" aria-label="Sign in to SmartDocs">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="logo-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="m9 15 2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>SmartDocs Invoice Checker</h1>
+        <p>City Council Accounts Payable</p>
+      </div>
+    </div>
+    <p class="auth-tagline"><strong>AI reads. Python checks. The clerk decides.</strong> Review supplier invoices with deterministic arithmetic checks, duplicate detection, and full audit trails. No payments are executed.</p>
+
+    <div id="demoAuthBox" class="auth-demo-box hidden">
+      <p><strong>Reviewer / Interviewer?</strong> Explore all 9 synthetic invoices (clean, duplicates, wrong total, missing number, blurry scan, prompt injection, multi-line GBP &amp; INR) in an isolated read-only demo without needing clerk credentials.</p>
+      <button id="exploreDemoBtn" class="btn btn-primary" type="button">Explore Demo Application</button>
+    </div>
+
+    <div id="authDivider" class="auth-divider">or clerk sign in</div>
+
+    <form id="loginForm" class="auth-form" autocomplete="on">
+      <label>Username
+        <input id="loginUser" type="text" autocomplete="username" required placeholder="Clerk username">
+      </label>
+      <label>Password
+        <input id="loginPass" type="password" autocomplete="current-password" required placeholder="Clerk password">
+      </label>
+      <div id="loginErr" class="banner hidden" style="border-color:var(--err-bd);background:var(--err-soft);color:var(--err)"></div>
+      <button id="loginSubmitBtn" class="btn btn-secondary" type="submit">Sign in as Clerk</button>
+    </form>
+  </div>
+</section>
+
+<div id="appShell" class="shell hidden">
   <div id="scrim" class="scrim"></div>
 
   <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
@@ -1038,6 +1138,7 @@
         <span class="kbd">/</span>
       </div>
       <div class="topbar-actions">
+        <span id="demoChip" class="demo-chip hidden">DEMO MODE</span>
         <span id="modeChip" class="mode-chip">
           <span id="modeDot" class="status-dot"></span>
           <span class="mode-label-full" id="modeText">Checking…</span>
@@ -1045,14 +1146,19 @@
         <button id="notifBtn" class="icon-btn" type="button" title="Alerts needing attention" aria-label="Notifications"></button>
         <button id="helpBtn" class="icon-btn" type="button" title="Help & shortcuts" aria-label="Help"></button>
         <button id="topUploadBtn" class="btn btn-primary btn-sm" type="button"></button>
-        <span class="user-chip" title="Signed-in clerk">
+        <span class="user-chip" title="Signed-in account">
           <span id="avatarEl" class="avatar">C</span>
           <span id="userNameEl" class="user-name">clerk</span>
         </span>
+        <button id="logoutBtn" class="btn btn-ghost btn-sm" type="button">Sign out</button>
       </div>
     </header>
 
     <main class="content">
+      <div id="demoBanner" class="banner info hidden" role="note">
+        <strong>DEMO MODE (Read-Only Synthetic Data):</strong>
+        <span>Exploring 9 isolated synthetic invoices verified with Gemini. Uploading, editing, and approving are disabled so production records cannot be altered.</span>
+      </div>
       <div id="mockBanner" class="banner hidden" role="note">
         <strong>Mock AI Mode is active.</strong>
         <span>Uploaded invoices return placeholder data for local testing only &mdash; not real Gemini AI extraction.</span>
@@ -1513,12 +1619,27 @@ function updateChrome() {
 
   if (state.meta) {
     const m = state.meta;
-    document.getElementById("userNameEl").textContent = m.user || "clerk";
-    document.getElementById("avatarEl").textContent = (m.user || "C").slice(0, 1).toUpperCase();
+    const isDemo = Boolean(m.demo_mode || m.role === "demo");
+    document.getElementById("userNameEl").textContent = isDemo ? "Demo" : (m.user || "clerk");
+    document.getElementById("avatarEl").textContent = isDemo ? "D" : (m.user || "C").slice(0, 1).toUpperCase();
+    document.getElementById("demoChip").classList.toggle("hidden", !isDemo);
+    document.getElementById("demoBanner").classList.toggle("hidden", !isDemo);
+    document.getElementById("logoutBtn").textContent = isDemo ? "Exit Demo" : "Sign out";
+    const topUp = document.getElementById("topUploadBtn");
+    topUp.disabled = isDemo;
+    topUp.title = isDemo ? "Disabled in read-only demo mode" : "Upload supplier invoice (U)";
     const chip = document.getElementById("modeChip");
     const dot = document.getElementById("modeDot");
     const sideDot = document.getElementById("sideDot");
-    if (m.mock_ai) {
+    if (isDemo) {
+      chip.className = "mode-chip";
+      dot.className = "status-dot live";
+      sideDot.className = "status-dot live";
+      document.getElementById("modeText").textContent = "Read-Only Demo";
+      document.getElementById("sideEngine").textContent = "Demo Sandbox";
+      document.getElementById("sideModel").textContent = "9 synthetic invoices";
+      document.getElementById("mockBanner").classList.add("hidden");
+    } else if (m.mock_ai) {
       chip.className = "mode-chip mock";
       dot.className = "status-dot mock";
       sideDot.className = "status-dot mock";
@@ -2046,8 +2167,10 @@ function renderDetailView() {
   const idx = state.invoices.findIndex(x => x.id === v.id);
   const d = v.data || {};
   const o = v.original || {};
-  const closed = v.stored_status === "APPROVED" || v.stored_status === "REJECTED";
+  const isDemo = Boolean(state.meta?.demo_mode || state.meta?.role === "demo");
+  const closed = isDemo || v.stored_status === "APPROVED" || v.stored_status === "REJECTED";
   const unsureSet = new Set(v.uncertain_fields || []);
+  const iq = d.image_quality || null;
   const hasExactDup = v.duplicates.some(x => x.kind === "EXACT");
   const needsComment = v.duplicates.length > 0 || unsureSet.size > 0;
   const fileUrl = `/api/invoices/${v.id}/file`;
@@ -2269,17 +2392,19 @@ function renderDetailView() {
   }
   v.issues.forEach(iss => valBody.append(makeWarnCard(iss.severity, `${iss.severity} · ${labelize(iss.field)}`, explainIssue(iss))));
   if (unsureSet.size) {
-    valBody.append(makeWarnCard("MEDIUM", "Uncertain AI extraction", {
-      what: `AI flagged ${[...unsureSet].join(", ")} as uncertain or hard to read.`,
-      why: "Blurry, skewed, or ambiguous fields increase the chance of silent misreads.",
-      check: "Zoom into the original scan and confirm each flagged field before approving.",
+    valBody.append(makeWarnCard("MEDIUM", "Uncertain AI extraction / scan quality", {
+      what: iq?.blurry
+        ? `Low image sharpness detected (Laplacian variance ${iq.sharpness} < ${iq.threshold}). Flagged: ${[...unsureSet].join(", ")}.`
+        : `AI flagged ${[...unsureSet].join(", ")} as uncertain or hard to read.`,
+      why: "Blurry, skewed, or ambiguous fields increase the chance of silent misreads even when extraction looks plausible.",
+      check: "Zoom and rotate the original scan to confirm every field, line item, and total before approving.",
       req: "Mandatory comment required",
     }));
   }
   if (!d.error && !v.issues.length && !unsureSet.size) {
     valBody.append(el("div", { className: "check-banner" },
       icon("checkCircle", 15),
-      el("span", {}, "All deterministic Python validation rules passed (required fields, dates, line items, subtotal, discount, tax, and total).")
+      el("span", {}, "All deterministic Python validation rules passed (required fields, dates, line items, subtotal, discount, tax, and total)." + (iq ? ` Scan sharpness: ${iq.sharpness} (OK ≥ ${iq.threshold}).` : ""))
     ));
   }
   reviewScroll.append(el("div", { id: "sec-validation", className: "form-box" },
@@ -2338,7 +2463,8 @@ function renderDetailView() {
       resetBtn.disabled = !dirty;
     }
     const reasons = [];
-    if (closed) reasons.push(`Closed (${v.stored_status}).`);
+    if (isDemo) reasons.push("Demo mode is read-only — sign in as a clerk to approve or reject.");
+    else if (closed) reasons.push(`Closed (${v.stored_status}).`);
     else {
       if (v.stored_status === "PROCESSING_FAILED" || v.issues.length) reasons.push("Resolve all validation errors.");
       if (hasExactDup) reasons.push("Exact duplicate cannot be approved.");
@@ -2534,6 +2660,10 @@ async function loadInvoices() {
 /* ================= UPLOAD EXPERIENCE (honest real states, no fake %) ================= */
 let procTimer = null;
 function openUploadModal() {
+  if (state.meta?.demo_mode || state.meta?.role === "demo") {
+    toast("Upload is disabled in read-only demo mode. Sign in as a clerk to upload real files.", "warn");
+    return;
+  }
   document.getElementById("uploadModal").classList.remove("hidden");
   document.getElementById("uploadErr").classList.add("hidden");
   document.getElementById("procPanel").classList.add("hidden");
@@ -2639,7 +2769,7 @@ function renderNotifications() {
 document.getElementById("menuBtn").append(icon("menu", 17));
 document.getElementById("searchIconHost").append(icon("search", 14));
 document.getElementById("helpBtn").append(icon("help", 17));
-document.getElementById("topUploadBtn").append(icon("upload", 14), "Upload");
+document.getElementById("topUploadBtn").append(icon("upload", 14), el("span", { className: "upload-label" }, "Upload"));
 document.getElementById("uploadCloseBtn").append(icon("x", 16));
 document.getElementById("helpCloseBtn").append(icon("x", 16));
 document.getElementById("dropIconHost").append(icon("upload", 24));
@@ -2698,10 +2828,79 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// Boot
-render();
-loadMeta();
-loadInvoices();
+async function showAuthenticatedApp() {
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("appShell").classList.remove("hidden");
+  state.loading = true;
+  render();
+  await loadMeta();
+  await loadInvoices();
+}
+
+function showAuthScreen(session) {
+  document.getElementById("appShell").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+  const showDemo = Boolean(session?.demo_enabled);
+  document.getElementById("demoAuthBox").classList.toggle("hidden", !showDemo);
+  document.getElementById("authDivider").classList.toggle("hidden", !showDemo);
+}
+
+document.getElementById("exploreDemoBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("exploreDemoBtn");
+  btn.disabled = true;
+  try {
+    await sendJson("/api/demo/start", "POST", {});
+    await showAuthenticatedApp();
+    toast("Entered read-only Demo Mode (9 synthetic invoices).", "info");
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const errEl = document.getElementById("loginErr");
+  const btn = document.getElementById("loginSubmitBtn");
+  errEl.classList.add("hidden");
+  btn.disabled = true;
+  try {
+    await sendJson("/api/auth/login", "POST", {
+      username: document.getElementById("loginUser").value.trim(),
+      password: document.getElementById("loginPass").value,
+    });
+    document.getElementById("loginPass").value = "";
+    await showAuthenticatedApp();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  try { await sendJson("/api/auth/logout", "POST", {}); } catch { /* ignore */ }
+  state.meta = null;
+  state.invoices = [];
+  state.selectedId = null;
+  state.route = "overview";
+  const s = await api("/api/session").catch(() => ({ demo_enabled: true }));
+  showAuthScreen(s);
+});
+
+async function boot() {
+  try {
+    const s = await api("/api/session");
+    if (s.authenticated) await showAuthenticatedApp();
+    else showAuthScreen(s);
+  } catch {
+    showAuthScreen({ demo_enabled: false });
+  }
+}
+
+boot();
 </script>
 </body>
 </html>

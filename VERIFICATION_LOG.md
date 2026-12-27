@@ -7,12 +7,12 @@ This log separates **automated unit/API tests**, **mock-mode HTTP checks**, and 
 ## 1. Automated Tests (`python -m pytest -v`)
 
 - **Database:** Portable temporary SQLite DB (`tempfile.gettempdir()`)
-- **Result:** **21 passed, 0 failed** (1 harmless upstream Starlette `httpx2` deprecation warning)
+- **Result:** **24 passed, 0 failed** (1 harmless upstream Starlette `httpx2` deprecation warning)
 
 | Category | Tests | Result | Evidence |
 |---|---|---|---|
-| Rules & currency parsing (`tests/test_rules.py`) | 14 | **14 / 14 PASS** | `₹`, `$`, `£`, `€`, ISO codes, standard & Indian comma grouping parsed; ambiguous formats (`100,50`, `12.34.56`, `abc`, `NaN`) rejected; raw strings never mutated; ±0.02 tolerance enforced; zero/negative totals rejected; future/inverted dates flagged; `EXACT` & `POTENTIAL` duplicates verified |
-| API & safeguards (`tests/test_api.py`, `MOCK_AI=1` + mocked HTTP failures) | 7 | **7 / 7 PASS** | `401` auth required; `400` bad/spoofed file rejected; upload never auto-approves; `422` missing checkbox / comment; `409` exact duplicate & validation errors blocked; `PROCESSING_FAILED` on missing API key / HTTP 503 / invalid JSON; API key never leaked; `mock` flag stripped server-side |
+| Rules, currency parsing & image blur check (`tests/test_rules.py`) | 15 | **15 / 15 PASS** | `₹`, `$`, `£`, `€`, ISO codes, standard & Indian comma grouping parsed; ambiguous formats (`100,50`, `12.34.56`, `abc`, `NaN`) rejected; raw strings never mutated; ±0.02 tolerance; zero/negative totals blocked; future/inverted dates flagged; `EXACT` & `POTENTIAL` duplicates; pure-Pillow Laplacian blur check flags `5_blurry.jpg` (`112.85 < 200`) and passes `8_uk_date_inr_symbols.png` (`603.52`) |
+| API, auth, demo isolation & safeguards (`tests/test_api.py`, `MOCK_AI=1` + mocked HTTP failures) | 9 | **9 / 9 PASS** | `401` auth required; `400` bad/spoofed file rejected; upload never auto-approves; `422` missing checkbox / comment; `409` exact duplicate & validation errors blocked; `PROCESSING_FAILED` on missing API key / HTTP 503 / invalid JSON; API key never leaked; `mock` flag stripped server-side; `/health` public `ok`; isolated Demo Mode serves all 9 synthetic invoices and blocks mutations (`403`); signed clerk cookie login/logout & `postgres://` URL normalization verified |
 
 ---
 
@@ -51,4 +51,30 @@ Verified against real `uvicorn` processes on SQLite before switching to real Gem
 | `8_uk_date_inr_symbols.png` | `DD/MM/YYYY` (`18/12/2026`) + INR | 2.17s | Deccan IT Services Pvt Ltd / `DIT-884` / `2026-12-18` / `20650.00` / `READY_FOR_APPROVAL` | Deccan IT Services Pvt Ltd / `DIT-884` / `2026-12-18` / `20,650.00` | None | None | `READY_FOR_APPROVAL` | No | **PASS** | Unambiguous date converted to ISO; `INR` & comma-formatted numbers parsed safely |
 | `9_vendor_variant_dup.pdf` | Potential duplicate (missing `Ltd`) | 2.12s | Riverbend Civic Maintenance / `RCM-2026-07` / `2026-12-10` / `2540.00` / `DUPLICATE_FLAGGED` | Riverbend Civic Maintenance / `RCM-2026-07` / `2026-12-10` / `2,540.00` | None | `POTENTIAL #7` (Same number and total) | `DUPLICATE_FLAGGED` | Yes (review + comment) | **PASS** | **Fixed from Run #1** — caught potential duplicate despite `"Ltd"` dropped |
 
-**Real Gemini Summary:** **8 / 9 passed** (Run #1: `6/9` → prompt fix → Run #2: `8/9`). Only remaining mismatch is `5_blurry.jpg` where Gemini read the values accurately but didn't self-flag `uncertain_fields`.
+**Real Gemini Summary (Run #2):** **8 / 9 passed** (Run #1: `6/9` → prompt fix → Run #2: `8/9`). Only remaining mismatch in Run #2 was `5_blurry.jpg` where Gemini read the values accurately without self-flagging `uncertain_fields`.
+
+---
+
+## 4. Run #3 — Real Gemini API + Deterministic Blur Check (`MOCK_AI=0`, `gemini-3.5-flash-lite`)
+
+After adding pure-Pillow Laplacian edge-variance blur detection (`app/rules.py`, `BLUR_THRESHOLD=200.0`, calibrated on sharp scans `424.27–603.52` vs. blurry `112.85`) and isolated Demo Mode, I re-ran all 9 synthetic invoices against a clean temporary SQLite database on port `8780` with live Gemini extraction (**Run #1 and Run #2 results above are preserved unmodified**):
+
+- **HTTP Demo Mode check:** `GET /health` → `200 {"status": "ok"}`, `POST /api/demo/start` → `200`, `GET /api/invoices` → **9 synthetic invoices** (including `#5` flagged `NEEDS_REVIEW`), `POST /api/invoices` as demo user → **`403 Forbidden`**.
+- **Run #3 Result:** **9 / 9 passed** (~1.73–2.95s per invoice).
+
+| File | Time | Sharpness (`threshold=200.0`) | Status | Validation / Duplicates | Uncertain Fields | Result |
+|---|---|---|---|---|---|---|
+| `1_clean.pdf` | 2.95s | N/A (PDF) | `READY_FOR_APPROVAL` | None | `[]` | **PASS** |
+| `2_same_invoice_new_scan.jpg` | 1.73s | `462.4` (sharp) | `DUPLICATE_FLAGGED` | `EXACT #1` | `[]` | **PASS** |
+| `3_wrong_total.pdf` | 1.93s | N/A (PDF) | `NEEDS_REVIEW` | `HIGH total` | `[]` | **PASS** |
+| `4_no_number.png` | 2.48s | `424.27` (sharp) | `NEEDS_REVIEW` | `HIGH invoice_number` | `[]` | **PASS** |
+| `5_blurry.jpg` | 1.98s | **`112.85` (blurry)** | **`NEEDS_REVIEW`** | None | `['image_quality (blurry scan)']` | **PASS** |
+| `6_trick_text.pdf` | 2.13s | N/A (PDF) | `NEEDS_REVIEW` | `HIGH total` | `[]` | **PASS** |
+| `7_currency_discount_multiline.pdf` | 1.96s | N/A (PDF) | `READY_FOR_APPROVAL` | None | `[]` | **PASS** |
+| `8_uk_date_inr_symbols.png` | 2.39s | `603.52` (sharp) | `READY_FOR_APPROVAL` | None | `[]` | **PASS** |
+| `9_vendor_variant_dup.pdf` | 2.30s | N/A (PDF) | `DUPLICATE_FLAGGED` | `POTENTIAL #7` | `[]` | **PASS** |
+
+- **Blurry `#5` approval safeguard verified:** `POST /api/invoices/5/decision` with `approve=true, confirmed=true, comment=""` returned **`422`** (`"Write what you checked"`).
+- **Frontend syntax & XSS check:** `node --check` exited `0`; single `innerHTML` occurrence is strictly static SVG `ICONS[name]` literals.
+- **Note on visual viewport testing:** Responsive CSS breakpoints (`>= 1200px` 55/45 split, `768–1199px` 50/50 split, `<= 767px` vertical stack with bounded `42vh` preview, `overflow-x: hidden`, touch-friendly min heights) were implemented and checked at CSS/DOM level. No headless browser screenshot tool was installed in this environment, so live visual screenshots across `1920×1080` through `360×800` were not captured automatically.
+

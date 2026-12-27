@@ -100,3 +100,18 @@ def test_zero_and_negative_total():
 def test_rounding_tolerance():
     assert fields(total="0.32") == []
     assert "total" in fields(total="0.33")
+
+
+def test_image_quality_flags_blurry_scan():
+    import os
+    from app.rules import check_image_quality
+
+    samples = os.path.join(os.path.dirname(os.path.dirname(__file__)), "samples")
+    blurry_raw = open(os.path.join(samples, "5_blurry.jpg"), "rb").read()
+    sharp_raw = open(os.path.join(samples, "8_uk_date_inr_symbols.png"), "rb").read()
+    res_blur = check_image_quality(blurry_raw, "image/jpeg")
+    res_sharp = check_image_quality(sharp_raw, "image/png")
+    assert res_blur is not None and res_blur["blurry"] is True
+    assert res_sharp is not None and res_sharp["blurry"] is False
+    assert check_image_quality(b"%PDF-1.4", "application/pdf") is None
+

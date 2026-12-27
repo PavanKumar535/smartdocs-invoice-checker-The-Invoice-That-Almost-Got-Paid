@@ -1,8 +1,32 @@
+import io
+import os
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
 TOL = Decimal("0.02")
+# Laplacian variance threshold calibrated against synthetic scans (sharp PNGs: 424–604,
+# rotated q=60 JPEG: 462, blurred q=40 JPEG 5_blurry.jpg: 113). Configurable via env var.
+BLUR_THRESHOLD = float(os.getenv("BLUR_THRESHOLD", "200"))
+
+
+def check_image_quality(raw: bytes, mime: str):
+    """Measure grayscale Laplacian edge variance for PNG/JPEG scans using Pillow.
+
+    Returns dict {sharpness, threshold, blurry} or None for PDFs / unreadable bytes.
+    """
+    if not raw or mime not in ("image/png", "image/jpeg"):
+        return None
+    try:
+        from PIL import Image, ImageFilter, ImageStat
+
+        im = Image.open(io.BytesIO(raw)).convert("L")
+        im.thumbnail((900, 900))
+        edges = im.filter(ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=1, offset=128))
+        score = round(float(ImageStat.Stat(edges).var[0]), 2)
+        return {"sharpness": score, "threshold": BLUR_THRESHOLD, "blurry": score < BLUR_THRESHOLD}
+    except Exception:
+        return None
 
 # Accept optional sign, optional single currency symbol/code, and either:
 # - plain digits: 1500, 1500.00
