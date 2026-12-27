@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice check</title>
+<style>body{font:15px system-ui;margin:0;padding:16px;background:#f3f6fa;color:#14263d}button{background:#174a8b;color:#fff;border:0;padding:8px 12px;margin:3px;cursor:pointer}
+#work{display:flex;flex-wrap:wrap;gap:16px}#work>*{flex:1 1 420px}iframe{width:100%;height:80vh;border:1px solid #bcd}input,textarea{padding:5px;box-sizing:border-box}label{display:block}label input,textarea{width:100%}td input{width:100%}.HIGH{color:#a40000}.MEDIUM{color:#8a5a00}.card{display:inline-block;background:#fff;border-top:3px solid #174a8b;padding:8px 16px;margin:0 8px 12px 0}.card b{display:block;font-size:24px}#list button{display:block;width:100%;text-align:left}</style>
+<h1>Invoice check</h1><p>AI reads. Rules check. You decide. No money is paid by this tool.</p>
+<input type="file" id="f" accept=".pdf,.png,.jpg,.jpeg"><button id="up">Upload and read</button> <span id="msg" role="status"></span>
+<div id="counts"></div><input id="q" placeholder="Search vendor or invoice number" aria-label="Search"> <select id="st" aria-label="Status"><option value="">All statuses</option><option>NEEDS_REVIEW</option><option>READY_FOR_APPROVAL</option><option>DUPLICATE_FLAGGED</option><option>APPROVED</option><option>REJECTED</option><option>PROCESSING_FAILED</option></select><div id="list"></div><div id="work"></div>
+<script>
+const F=["vendor_name","vendor_address","vendor_email","vendor_tax_id","invoice_number","invoice_date","due_date","po_number","currency","subtotal","tax","discount","total","amount_due"],C=["description","quantity","unit_price","tax_rate","tax_amount","line_total"];
+function el(t,p={},...k){const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
+async function api(u,o){msg.textContent="Working…";const r=await fetch(u,o),j=await r.json().catch(()=>({}));if(!r.ok){msg.textContent=j.detail||"Error";throw 0}msg.textContent="";return j}
+const send=(u,m,b)=>api(u,{method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+async function load(){const a=await api("/api/invoices"),n={};a.forEach(i=>n[i.status]=(n[i.status]||0)+1);
+all=a;counts.replaceChildren(...[["Total",a.length],["To review",n.NEEDS_REVIEW],["Ready",n.READY_FOR_APPROVAL],["Duplicates",n.DUPLICATE_FLAGGED],["Approved",n.APPROVED],["Rejected",n.REJECTED],["With issues",a.filter(i=>i.issues.length).length]].map(([k,x])=>el("span",{className:"card"},k,el("b",{},String(x||0)))));draw()}
+let all=[];function draw(){const t=q.value.toLowerCase();list.replaceChildren(...all.filter(i=>(!st.value||i.status===st.value)&&`${i.data.vendor_name} ${i.data.invoice_number} ${i.filename}`.toLowerCase().includes(t)).map(i=>el("button",{onclick:()=>show(i)},`#${i.id} ${i.data.vendor_name||i.filename} | ${i.data.total??"?"} | ${i.status}`)));if(!list.childNodes.length)list.append("No invoices here. Upload one or change the filter.")}
+q.oninput=st.onchange=draw;
+function show(v){const d=v.data,o=v.original,inputs={},right=el("div",{},el("h2",{},v.status+(d.mock?" (MOCK DATA)":"")));
+if(d.error)right.append(el("p",{className:"HIGH"},"AI could not read this file ("+d.error+"). Type the values or reject."));
+v.issues.forEach(x=>right.append(el("p",{className:x.severity},`${x.severity} ${x.field}: ${x.message}`)));
+v.duplicates.forEach(x=>right.append(el("p",{className:"HIGH"},`${x.kind} duplicate of #${x.id} (${x.status}): ${x.reason} `,el("a",{href:`/api/invoices/${x.id}/file`,target:"_blank"},"Open it"))));
+if(d.uncertain_fields?.length)right.append(el("p",{className:"MEDIUM"},"AI is not sure about: "+d.uncertain_fields.join(", ")));
+F.forEach(k=>{inputs[k]=el("input",{value:d[k]??""});right.append(el("label",{},k.replaceAll("_"," ")+(String(o[k]??"")!==String(d[k]??"")?` (edited, AI said: ${o[k]??"nothing"})`:""),inputs[k]))});
+const body=el("table"),rows=[];const row=it=>{const r={};C.forEach(c=>r[c]=el("input",{value:it[c]??"",placeholder:c,ariaLabel:c}));rows.push(r);body.append(el("tr",{},...C.map(c=>el("td",{},r[c]))))};
+(d.items||[]).forEach(row);
+const note=el("textarea",{placeholder:"Review comment or reject reason"}),ok=el("input",{type:"checkbox"});
+const collect=()=>{const n={...d};delete n.error;F.forEach(k=>n[k]=inputs[k].value.trim()||null);n.items=rows.map(r=>Object.fromEntries(C.map(c=>[c,r[c].value.trim()||null]))).filter(x=>Object.values(x).some(Boolean));return n};
+const act=async p=>{const n=await p;await load();show(n)};
+const dirty=()=>JSON.stringify(F.map(k=>inputs[k].value))!==JSON.stringify(F.map(k=>String(d[k]??"")))||rows.length!==(d.items||[]).length||rows.some((r,i)=>C.some(c=>r[c].value!==String(d.items[i][c]??"")));
+const dec=a=>()=>{if(a&&dirty()){msg.textContent="Save your changes first";return}act(send(`/api/invoices/${v.id}/decision`,"POST",{approve:a,confirmed:ok.checked,comment:note.value}))};
+right.append(body,el("button",{onclick:()=>row({})},"Add line"),el("button",{onclick:()=>act(send(`/api/invoices/${v.id}`,"PUT",collect()))},"Save and check again"),note,el("p",{},ok," I compared this with the original invoice"),el("button",{onclick:dec(true)},"Approve"),el("button",{onclick:dec(false)},"Reject"),el("h3",{},"History"),...v.history.map(h=>el("p",{},`${h.at} ${h.who}: ${h.action} ${h.detail?.comment||""}`)));
+work.replaceChildren(el("iframe",{src:`/api/invoices/${v.id}/file`,title:"Original invoice"}),right)}
+up.onclick=async()=>{if(!f.files[0])return;const b=new FormData();b.append("file",f.files[0]);const v=await api("/api/invoices",{method:"POST",body:b});await load();show(v)};
+load();
+</script>

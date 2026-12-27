@@ -1,0 +1,5 @@
+services:
+  db:
+    image: mysql:8
+    environment: {MYSQL_ROOT_PASSWORD: devpass, MYSQL_DATABASE: invoices}
+    ports: ["3306:3306"]

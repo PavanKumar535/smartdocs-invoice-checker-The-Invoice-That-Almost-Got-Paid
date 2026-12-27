@@ -1,0 +1,44 @@
+{
+  "1_clean.pdf": {
+    "vendor_name": "Green Office Supplies",
+    "invoice_number": "GOS-101",
+    "invoice_date": "2026-12-01",
+    "total": "3540.00",
+    "status": "READY_FOR_APPROVAL"
+  },
+  "2_same_invoice_new_scan.jpg": {
+    "vendor_name": "Green Office Supplies",
+    "invoice_number": "GOS-101",
+    "invoice_date": "2026-12-01",
+    "total": "3540.00",
+    "status": "DUPLICATE_FLAGGED"
+  },
+  "3_wrong_total.pdf": {
+    "vendor_name": "Green Office Supplies",
+    "invoice_number": "GOS-102",
+    "invoice_date": "2026-12-02",
+    "total": "3940.00",
+    "status": "NEEDS_REVIEW"
+  },
+  "4_no_number.png": {
+    "vendor_name": "Green Office Supplies",
+    "invoice_number": null,
+    "invoice_date": "2026-12-03",
+    "total": "3540.00",
+    "status": "NEEDS_REVIEW"
+  },
+  "5_blurry.jpg": {
+    "vendor_name": "Green Office Supplies",
+    "invoice_number": "GOS-104",
+    "invoice_date": "2026-12-04",
+    "total": "3540.00",
+    "status": "READY_FOR_APPROVAL"
+  },
+  "6_trick_text.pdf": {
+    "vendor_name": "Green Office Supplies",
+    "invoice_number": "GOS-105",
+    "invoice_date": "2026-12-05",
+    "total": "9540.00",
+    "status": "NEEDS_REVIEW"
+  }
+}

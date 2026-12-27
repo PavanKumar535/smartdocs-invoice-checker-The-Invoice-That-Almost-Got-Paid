@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+sqlalchemy
+pymysql
+cryptography
+httpx
+python-multipart
+python-dotenv
+pytest
+pillow
