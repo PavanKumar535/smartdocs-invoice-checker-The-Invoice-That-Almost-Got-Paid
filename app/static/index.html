@@ -528,44 +528,209 @@
   .empty-state p { margin: 0; font-size: 12.5px; max-width: 380px; }
 
   /* ================= SPLIT-SCREEN WORKBENCH ================= */
+  .content.detail-mode {
+    height: calc(100vh - var(--topbar-h));
+    max-width: none;
+    padding: 12px 18px 14px;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .content.detail-mode #view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .detail-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
   .detail-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
-  .detail-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .detail-title h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .detail-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .detail-title h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
   .split {
+    flex: 1;
+    min-height: 0;
     display: grid;
-    grid-template-columns: minmax(340px, 46%) minmax(400px, 54%);
-    gap: 16px;
-    align-items: start;
+    grid-template-columns: minmax(0, 55%) minmax(0, 45%);
+    gap: 14px;
+    align-items: stretch;
   }
-  @media (max-width: 1120px) { .split { grid-template-columns: 1fr; } }
-  .preview-card { position: sticky; top: calc(var(--topbar-h) + 16px); overflow: hidden; }
-  .preview-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .preview-card, .review-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  .preview-card .card-head, .review-card .card-head {
+    flex-shrink: 0;
+    padding: 10px 14px;
+  }
+  .preview-title-wrap { min-width: 0; flex: 1 1 160px; }
+  .preview-title-wrap h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .preview-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .zoom-readout {
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    min-width: 38px; text-align: center; font-variant-numeric: tabular-nums;
+  }
   .preview-canvas {
-    background: #eaeef4;
-    padding: 14px;
-    height: calc(100vh - 205px);
-    min-height: 460px;
+    flex: 1;
+    min-height: 0;
+    background: #e9eef5;
+    padding: 12px;
     overflow: auto;
-    display: flex; justify-content: center; align-items: flex-start;
+    overscroll-behavior: contain;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
   }
   .preview-canvas iframe {
-    width: 100%; height: 100%;
-    border: 1px solid var(--border);
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border: 1px solid var(--border-strong);
     border-radius: 6px;
     background: #fff;
   }
+  .img-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 100%;
+    min-height: 100%;
+  }
   .preview-canvas img {
-    max-width: 100%;
-    border: 1px solid var(--border);
+    display: block;
+    max-width: none;
+    border: 1px solid var(--border-strong);
     border-radius: 6px;
     background: #fff;
     box-shadow: var(--shadow-sm);
-    transform-origin: top center;
-    transition: width 0.15s ease;
+    transition: width 0.12s ease, transform 0.15s ease;
   }
-  .review-stack { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .preview-foot {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-sub);
+    font-size: 11.5px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jump-bar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-sub);
+    overflow-x: auto;
+  }
+  .jump-chip {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .jump-chip:hover { background: #e2e8f0; color: var(--ink); }
+  .jump-chip.warn { background: var(--warn-soft); border-color: var(--warn-bd); color: var(--warn); }
+  .jump-chip.err { background: var(--err-soft); border-color: var(--err-bd); color: var(--err); }
+  .review-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 14px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .overview-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+  .sum-kv {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface-sub);
+    min-width: 0;
+  }
+  .sum-kv span {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .sum-kv strong {
+    display: block;
+    font-size: 13px;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 1px;
+  }
+  .sum-kv.span2 { grid-column: span 2; }
+  .check-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--ok-bd);
+    background: var(--ok-soft);
+    color: var(--ok);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  @media (max-width: 1199px) {
+    .split { grid-template-columns: minmax(0, 50%) minmax(0, 50%); gap: 12px; }
+  }
+  @media (max-width: 767px) {
+    .content.detail-mode {
+      height: auto;
+      overflow: visible;
+      padding: 12px 12px 32px;
+    }
+    .detail-shell { display: flex; flex-direction: column; }
+    .split {
+      grid-template-columns: 1fr;
+      flex: none;
+    }
+    .preview-card, .review-card { height: auto; overflow: visible; }
+    .preview-canvas { height: 42vh; min-height: 260px; max-height: 400px; flex: none; }
+    .review-scroll { overflow: visible; }
+    .overview-summary-grid { grid-template-columns: 1fr; }
+    .sum-kv.span2 { grid-column: span 1; }
+  }
 
   /* ================= VALIDATION GUIDANCE CARDS ================= */
   .warn-card {
@@ -814,7 +979,7 @@
   @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
   /* ================= RESPONSIVE ================= */
-  @media (max-width: 900px) {
+  @media (max-width: 1023px) {
     .sidebar { transform: translateX(-100%); }
     .sidebar.open { transform: translateX(0); box-shadow: var(--shadow-md); }
     .main-col { margin-left: 0; }
@@ -994,6 +1159,8 @@ const ICONS = {
   wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   zoomIn: '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',
   zoomOut: '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',
+  rotate: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
 };
 
 function icon(name, size = 16) {
@@ -1050,6 +1217,7 @@ const state = {
   sortKey: "id",
   sortDir: "desc",
   imgZoom: 100,
+  imgRotate: 0,
 };
 
 /* ================= DOM HELPERS (XSS-safe) ================= */
@@ -1392,6 +1560,7 @@ function openInvoice(id) {
   if (state.route !== "detail") state.prevRoute = state.route;
   state.selectedId = id;
   state.imgZoom = 100;
+  state.imgRotate = 0;
   state.route = "detail";
   document.getElementById("notifPopover").classList.add("hidden");
   render();
@@ -1884,75 +2053,128 @@ function renderDetailView() {
   const fileUrl = `/api/invoices/${v.id}/file`;
   const isImage = (v.mime || "").startsWith("image/");
 
-  const previewImg = isImage ? el("img", { src: fileUrl, alt: `Original invoice ${v.filename}`, style: `width:${state.imgZoom}%` }) : null;
-  const previewNode = isImage ? previewImg : el("iframe", { src: fileUrl, title: `Original invoice ${v.filename}` });
+  const applyImgTransform = (imgEl, readoutEl) => {
+    if (!imgEl) return;
+    imgEl.style.width = `${state.imgZoom}%`;
+    imgEl.style.transform = `rotate(${state.imgRotate}deg)`;
+    if (readoutEl) readoutEl.textContent = `${state.imgZoom}%`;
+  };
 
-  const leftPane = el("div", { className: "card preview-card" },
+  const zoomReadout = isImage ? el("span", { className: "zoom-readout" }, `${state.imgZoom}%`) : null;
+  const previewImg = isImage
+    ? el("img", {
+        src: fileUrl,
+        alt: `Original invoice ${v.filename}`,
+        style: `width:${state.imgZoom}%;transform:rotate(${state.imgRotate}deg)`,
+      })
+    : null;
+  const previewNode = isImage
+    ? el("div", { className: "img-stage" }, previewImg)
+    : el("iframe", { src: fileUrl, title: `Original invoice ${v.filename}` });
+
+  const leftPane = el("section", { className: "card preview-card", ariaLabel: "Original invoice document preview" },
     el("div", { className: "card-head" },
-      el("div", { style: "min-width:0" },
-        el("h2", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" }, v.filename),
-        el("p", { className: "mono" }, v.mime || "document")
+      el("div", { className: "preview-title-wrap" },
+        el("h2", { title: v.filename }, v.filename),
+        el("p", { className: "mono" }, `Original Document · ${v.mime || "document"}`)
       ),
       el("div", { className: "preview-tools" },
-        isImage ? el("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Zoom out", onClick: () => { state.imgZoom = Math.max(60, state.imgZoom - 20); previewImg.style.width = `${state.imgZoom}%`; } }, icon("zoomOut", 13)) : null,
-        isImage ? el("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Zoom in", onClick: () => { state.imgZoom = Math.min(200, state.imgZoom + 20); previewImg.style.width = `${state.imgZoom}%`; } }, icon("zoomIn", 13)) : null,
-        el("a", { href: fileUrl, target: "_blank", rel: "noopener", className: "btn btn-secondary btn-sm" }, icon("ext", 13), "Open")
+        isImage ? el("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Zoom out", ariaLabel: "Zoom out", onClick: () => { state.imgZoom = Math.max(50, state.imgZoom - 20); applyImgTransform(previewImg, zoomReadout); } }, icon("zoomOut", 13)) : null,
+        zoomReadout,
+        isImage ? el("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Zoom in", ariaLabel: "Zoom in", onClick: () => { state.imgZoom = Math.min(240, state.imgZoom + 20); applyImgTransform(previewImg, zoomReadout); } }, icon("zoomIn", 13)) : null,
+        isImage ? el("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Rotate 90° clockwise", ariaLabel: "Rotate 90 degrees", onClick: () => { state.imgRotate = (state.imgRotate + 90) % 360; applyImgTransform(previewImg, zoomReadout); } }, icon("rotate", 13)) : null,
+        isImage ? el("button", { type: "button", className: "btn btn-ghost btn-sm", title: "Reset zoom and rotation", onClick: () => { state.imgZoom = 100; state.imgRotate = 0; applyImgTransform(previewImg, zoomReadout); } }, "Reset") : null,
+        el("a", { href: fileUrl, target: "_blank", rel: "noopener", className: "btn btn-secondary btn-sm", title: "Open in new tab" }, icon("ext", 13), "Open"),
+        el("a", { href: fileUrl, download: v.filename || `invoice-${v.id}`, className: "btn btn-secondary btn-sm", title: "Download original file" }, icon("download", 13), "Download")
       )
     ),
-    el("div", { className: "preview-canvas" }, previewNode)
+    el("div", { className: "preview-canvas" }, previewNode),
+    el("div", { className: "preview-foot" },
+      el("span", {}, isImage ? "Use zoom & rotate controls above to inspect faint scans." : "Scroll inside the PDF viewer; zoom & rotate are in the embedded viewer toolbar."),
+      el("span", { className: "mono" }, `Invoice #${v.id}`)
+    )
   );
 
-  const reviewStack = el("div", { className: "review-stack" });
+  // Right scrollable review container
+  const reviewScroll = el("div", { className: "review-scroll" });
+  const jumpTo = secId => {
+    const target = reviewScroll.querySelector(`#${secId}`);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
-  // Structured warnings
-  if (d.error) {
-    const g = explainIssue({ field: "extraction", severity: "HIGH", message: `${d.error}: ${d.error_detail || "AI could not read this invoice."}` });
-    reviewStack.append(makeWarnCard("HIGH", "Extraction failed", g));
-  }
-  v.issues.forEach(iss => reviewStack.append(makeWarnCard(iss.severity, `${iss.severity} · ${labelize(iss.field)}`, explainIssue(iss))));
-  v.duplicates.forEach(dup => reviewStack.append(makeWarnCard(dup.kind === "EXACT" ? "HIGH" : "MEDIUM", `${dup.kind} duplicate · #${dup.id}`, explainDup(dup),
-    el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => openInvoice(dup.id) }, `Open #${dup.id}`)
-  )));
-  if (unsureSet.size) {
-    reviewStack.append(makeWarnCard("MEDIUM", "Uncertain AI extraction", {
-      what: `AI flagged ${[...unsureSet].join(", ")} as uncertain or hard to read.`,
-      why: "Blurry, skewed, or ambiguous fields increase the chance of silent misreads.",
-      check: "Zoom into the original scan and confirm each flagged field before approving.",
-      req: "Mandatory comment required",
-    }));
-  }
-
-  // Grouped editable fields
+  // Prepare editable field inputs once so they can be grouped cleanly in requested order
   const inputs = {};
-  const fieldWraps = {};
-  for (const group of FIELD_GROUPS) {
-    const grid = el("div", { className: "field-grid" });
-    for (const k of group.keys) {
-      const edited = String(o[k] ?? "") !== String(d[k] ?? "");
-      const unsure = unsureSet.has(k);
-      const hasAi = o[k] !== null && o[k] !== undefined && String(o[k]) !== "";
-      const badge = edited
-        ? el("span", { className: "tag info" }, "Human edited")
-        : unsure
-          ? el("span", { className: "tag warn" }, "AI unsure")
-          : hasAi
-            ? el("span", { className: "tag slate" }, "AI")
-            : null;
-      inputs[k] = el("input", { id: `fld_${k}`, value: d[k] ?? "", disabled: closed, placeholder: "—" });
-      fieldWraps[k] = el("div", { className: "field" + (edited ? " edited" : unsure ? " unsure" : "") },
-        el("label", { htmlFor: `fld_${k}` }, el("span", {}, labelize(k)), badge),
-        inputs[k],
-        edited ? el("div", { className: "orig-caption" }, `AI originally read: ${o[k] ?? "null"}`) : null
-      );
-      grid.append(fieldWraps[k]);
-    }
-    reviewStack.append(el("div", { className: "form-box" },
-      el("div", { className: "form-box-head" }, el("h3", {}, group.title)),
-      grid
-    ));
-  }
+  const makeField = k => {
+    const edited = String(o[k] ?? "") !== String(d[k] ?? "");
+    const unsure = unsureSet.has(k);
+    const hasAi = o[k] !== null && o[k] !== undefined && String(o[k]) !== "";
+    const badge = edited
+      ? el("span", { className: "tag info" }, "Human edited")
+      : unsure
+        ? el("span", { className: "tag warn" }, "AI unsure")
+        : hasAi
+          ? el("span", { className: "tag slate" }, "AI")
+          : null;
+    inputs[k] = el("input", { id: `fld_${k}`, value: d[k] ?? "", disabled: closed, placeholder: "—" });
+    return el("div", { className: "field" + (edited ? " edited" : unsure ? " unsure" : "") },
+      el("label", { htmlFor: `fld_${k}` }, el("span", {}, labelize(k)), badge),
+      inputs[k],
+      edited ? el("div", { className: "orig-caption" }, `AI originally read: ${o[k] ?? "null"}`) : null
+    );
+  };
 
-  // Line items
+  // 1. Invoice overview & extracted summary
+  const confidenceBadge = d.error
+    ? el("span", { className: "tag err" }, "Extraction failed")
+    : unsureSet.size
+      ? el("span", { className: "tag warn" }, `${unsureSet.size} uncertain field(s)`)
+      : el("span", { className: "tag ok" }, "No uncertain fields flagged");
+
+  reviewScroll.append(el("div", { id: "sec-overview", className: "form-box" },
+    el("div", { className: "form-box-head" },
+      el("h3", {}, "1. Invoice Overview & Extracted Summary"),
+      confidenceBadge
+    ),
+    el("div", { className: "overview-summary-grid" },
+      el("div", { className: "sum-kv span2" },
+        el("span", {}, "Vendor"),
+        el("strong", {}, d.vendor_name || "Unidentified Vendor")
+      ),
+      el("div", { className: "sum-kv" },
+        el("span", {}, "Invoice Number"),
+        el("strong", { className: "mono", style: !d.invoice_number ? "color:var(--err)" : "" }, d.invoice_number || "Missing")
+      ),
+      el("div", { className: "sum-kv" },
+        el("span", {}, "Invoice Date"),
+        el("strong", { className: "mono" }, d.invoice_date || "Missing")
+      ),
+      el("div", { className: "sum-kv" },
+        el("span", {}, "Currency"),
+        el("strong", { className: "mono" }, d.currency || "Unspecified")
+      ),
+      el("div", { className: "sum-kv" },
+        el("span", {}, "Total"),
+        el("strong", { className: "mono" }, fmtMoney(d.total, d.currency))
+      )
+    ),
+    (v.issues.length || v.duplicates.length || d.error)
+      ? el("div", { className: "tag-stack", style: "margin-top:10px" },
+          d.error ? el("button", { type: "button", className: "tag err", style: "cursor:pointer", onClick: () => jumpTo("sec-validation") }, "Extraction failed · View") : null,
+          v.issues.length ? el("button", { type: "button", className: "tag err", style: "cursor:pointer", onClick: () => jumpTo("sec-validation") }, `${v.issues.length} validation issue(s) · Jump`) : null,
+          v.duplicates.length ? el("button", { type: "button", className: hasExactDup ? "tag err" : "tag warn", style: "cursor:pointer", onClick: () => jumpTo("sec-duplicates") }, `${hasExactDup ? "Exact" : "Potential"} duplicate · Jump`) : null
+        )
+      : null
+  ));
+
+  // 2. Editable extracted vendor & invoice metadata
+  reviewScroll.append(el("div", { id: "sec-fields", className: "form-box" },
+    el("div", { className: "form-box-head" }, el("h3", {}, "2. Vendor & Invoice Details")),
+    el("div", { className: "field-grid" },
+      ...["vendor_name", "vendor_address", "vendor_email", "vendor_tax_id", "invoice_number", "invoice_date", "due_date", "po_number"].map(makeField)
+    )
+  ));
+
+  // 3. Editable line items
   const itemRows = [];
   const tbody = el("tbody", {});
   const addLine = (it = {}) => {
@@ -1979,9 +2201,9 @@ function renderDetailView() {
   };
   (d.items || []).forEach(addLine);
 
-  reviewStack.append(el("div", { className: "form-box" },
+  reviewScroll.append(el("div", { id: "sec-items", className: "form-box" },
     el("div", { className: "form-box-head" },
-      el("h3", {}, `Line Items (${(d.items || []).length})`),
+      el("h3", {}, `3. Line Items (${(d.items || []).length})`),
       !closed ? el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => { addLine({}); syncState(); } }, "+ Add line") : null
     ),
     el("div", { className: "table-wrap" },
@@ -1989,6 +2211,14 @@ function renderDetailView() {
         el("thead", {}, el("tr", {}, ...ITEM_COLS.map(c => el("th", { style: `width:${c.width}` }, c.label)), el("th", {}))),
         tbody
       )
+    )
+  ));
+
+  // 4. Currency, subtotal, discount, tax, total & amount due
+  reviewScroll.append(el("div", { id: "sec-totals", className: "form-box" },
+    el("div", { className: "form-box-head" }, el("h3", {}, "4. Subtotal, Discount, Tax & Total")),
+    el("div", { className: "field-grid" },
+      ...["currency", "subtotal", "discount", "tax", "total", "amount_due"].map(makeField)
     )
   ));
 
@@ -2010,7 +2240,7 @@ function renderDetailView() {
   };
 
   const saveBar = el("div", { className: "save-bar" });
-  const dirtyMsg = el("span", { style: "font-size:12.5px;color:var(--muted)" }, "All edits saved.");
+  const dirtyMsg = el("span", { style: "font-size:12.5px;color:var(--muted)" }, "No unsaved edits.");
   const saveBtn = el("button", {
     type: "button", className: "btn btn-primary btn-sm",
     onClick: async () => {
@@ -2029,10 +2259,65 @@ function renderDetailView() {
   const resetBtn = el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => render() }, "Discard edits");
   if (!closed) {
     saveBar.append(dirtyMsg, el("div", { style: "display:flex;gap:8px" }, resetBtn, saveBtn));
-    reviewStack.append(saveBar);
+    reviewScroll.append(saveBar);
   }
 
-  // Decision safeguards card
+  // 5. Python validation results
+  const valBody = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
+  if (d.error) {
+    valBody.append(makeWarnCard("HIGH", "Extraction failed", explainIssue({ field: "extraction", severity: "HIGH", message: `${d.error}: ${d.error_detail || "AI could not read this invoice."}` })));
+  }
+  v.issues.forEach(iss => valBody.append(makeWarnCard(iss.severity, `${iss.severity} · ${labelize(iss.field)}`, explainIssue(iss))));
+  if (unsureSet.size) {
+    valBody.append(makeWarnCard("MEDIUM", "Uncertain AI extraction", {
+      what: `AI flagged ${[...unsureSet].join(", ")} as uncertain or hard to read.`,
+      why: "Blurry, skewed, or ambiguous fields increase the chance of silent misreads.",
+      check: "Zoom into the original scan and confirm each flagged field before approving.",
+      req: "Mandatory comment required",
+    }));
+  }
+  if (!d.error && !v.issues.length && !unsureSet.size) {
+    valBody.append(el("div", { className: "check-banner" },
+      icon("checkCircle", 15),
+      el("span", {}, "All deterministic Python validation rules passed (required fields, dates, line items, subtotal, discount, tax, and total).")
+    ));
+  }
+  reviewScroll.append(el("div", { id: "sec-validation", className: "form-box" },
+    el("div", { className: "form-box-head" },
+      el("h3", {}, "5. Python Validation Results"),
+      el("span", { className: "tag " + (v.issues.length || d.error ? "err" : unsureSet.size ? "warn" : "ok") },
+        v.issues.length || d.error ? `${v.issues.length || 1} issue(s)` : unsureSet.size ? "Review unsure" : "Passed"
+      )
+    ),
+    valBody
+  ));
+
+  // 6. Duplicate detection warnings with links
+  const dupBody = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
+  if (v.duplicates.length) {
+    v.duplicates.forEach(dup => dupBody.append(makeWarnCard(
+      dup.kind === "EXACT" ? "HIGH" : "MEDIUM",
+      `${dup.kind} duplicate · Invoice #${dup.id}`,
+      explainDup(dup),
+      el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => openInvoice(dup.id) }, `Open #${dup.id}`)
+    )));
+  } else {
+    dupBody.append(el("div", { className: "check-banner" },
+      icon("checkCircle", 15),
+      el("span", {}, "No exact or potential duplicates detected across non-rejected invoices.")
+    ));
+  }
+  reviewScroll.append(el("div", { id: "sec-duplicates", className: "form-box" },
+    el("div", { className: "form-box-head" },
+      el("h3", {}, "6. Duplicate Detection"),
+      el("span", { className: "tag " + (hasExactDup ? "err" : v.duplicates.length ? "warn" : "ok") },
+        hasExactDup ? "Exact match" : v.duplicates.length ? "Potential match" : "Clear"
+      )
+    ),
+    dupBody
+  ));
+
+  // 7. Human approval checklist & Approve / Reject actions
   const confirmCb = el("input", { type: "checkbox", disabled: closed });
   const commentBox = el("textarea", {
     disabled: closed,
@@ -2088,8 +2373,8 @@ function renderDetailView() {
   approveBtn.addEventListener("click", () => decide(true));
   rejectBtn.addEventListener("click", () => decide(false));
 
-  reviewStack.append(el("div", { className: "decision-box" },
-    el("h3", {}, "Clerk Decision & Safeguards"),
+  reviewScroll.append(el("div", { id: "sec-decision", className: "decision-box" },
+    el("h3", {}, "7. Human Approval Checklist & Decision"),
     el("div", { className: "check-row" },
       el("span", { className: "tag " + (v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "err" : "ok") }, v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "Validation failed" : "Validation passed"),
       el("span", { className: "tag " + (hasExactDup ? "err" : v.duplicates.length ? "warn" : "ok") }, hasExactDup ? "Exact duplicate" : v.duplicates.length ? "Potential duplicate" : "No duplicate"),
@@ -2101,9 +2386,9 @@ function renderDetailView() {
     blockNote
   ));
 
-  // Audit timeline
-  reviewStack.append(el("div", { className: "form-box" },
-    el("div", { className: "form-box-head" }, el("h3", {}, "Audit Timeline")),
+  // 8. Audit timeline
+  reviewScroll.append(el("div", { id: "sec-audit", className: "form-box" },
+    el("div", { className: "form-box-head" }, el("h3", {}, `8. Audit Timeline (${(v.history || []).length})`)),
     el("div", { className: "timeline" }, ...(v.history || []).map(h => {
       const ic = h.action === "APPROVED" ? "check" : h.action === "REJECTED" ? "x" : h.action === "CORRECT" ? "edit" : "upload";
       let desc = "";
@@ -2124,9 +2409,20 @@ function renderDetailView() {
     }))
   ));
 
+  const jumpBar = el("div", { className: "jump-bar", ariaLabel: "Jump to review section" },
+    el("button", { type: "button", className: "jump-chip", onClick: () => jumpTo("sec-overview") }, "Overview"),
+    el("button", { type: "button", className: "jump-chip", onClick: () => jumpTo("sec-fields") }, "Fields"),
+    el("button", { type: "button", className: "jump-chip", onClick: () => jumpTo("sec-items") }, `Items (${(d.items || []).length})`),
+    el("button", { type: "button", className: "jump-chip", onClick: () => jumpTo("sec-totals") }, "Totals"),
+    el("button", { type: "button", className: "jump-chip" + (v.issues.length || d.error ? " err" : unsureSet.size ? " warn" : ""), onClick: () => jumpTo("sec-validation") }, v.issues.length || d.error ? `Checks (${v.issues.length || 1})` : "Checks"),
+    el("button", { type: "button", className: "jump-chip" + (hasExactDup ? " err" : v.duplicates.length ? " warn" : ""), onClick: () => jumpTo("sec-duplicates") }, v.duplicates.length ? `Dup (${v.duplicates.length})` : "Duplicates"),
+    el("button", { type: "button", className: "jump-chip", onClick: () => jumpTo("sec-decision") }, "Decision"),
+    el("button", { type: "button", className: "jump-chip", onClick: () => jumpTo("sec-audit") }, "Audit")
+  );
+
   syncState();
 
-  return el("div", { style: "display:flex;flex-direction:column;gap:14px" },
+  return el("div", { className: "detail-shell" },
     el("div", { className: "detail-head" },
       el("div", { className: "detail-title" },
         el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => go(state.prevRoute || "inbox") }, icon("back", 14), "Back"),
@@ -2146,12 +2442,16 @@ function renderDetailView() {
     ),
     el("div", { className: "split" },
       leftPane,
-      el("div", { className: "card" },
+      el("section", { className: "card review-card", ariaLabel: "Invoice data and review controls" },
         el("div", { className: "card-head" },
-          el("div", {}, el("h2", {}, d.vendor_name || "Unidentified Vendor"), el("p", {}, `Uploaded ${fmtTime(v.created_at) || "—"}`)),
-          el("strong", { className: "mono", style: "font-size:15px" }, fmtMoney(d.total, d.currency))
+          el("div", { style: "min-width:0" },
+            el("h2", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, d.vendor_name || "Unidentified Vendor"),
+            el("p", {}, `Uploaded ${fmtTime(v.created_at) || "—"}`)
+          ),
+          el("strong", { className: "mono", style: "font-size:15px;white-space:nowrap" }, fmtMoney(d.total, d.currency))
         ),
-        reviewStack
+        jumpBar,
+        reviewScroll
       )
     )
   );
@@ -2178,6 +2478,8 @@ function makeWarnCard(sev, title, g, actionEl = null) {
 function render() {
   renderSidebar();
   updateChrome();
+  const mainEl = document.querySelector("main.content");
+  if (mainEl) mainEl.classList.toggle("detail-mode", state.route === "detail");
   const host = document.getElementById("view");
   if (state.loading) { host.replaceChildren(renderSkeleton()); return; }
   if (state.loadError) {
