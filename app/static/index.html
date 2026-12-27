@@ -1,33 +1,1006 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice check</title>
-<style>body{font:15px system-ui;margin:0;padding:16px;background:#f3f6fa;color:#14263d}button{background:#174a8b;color:#fff;border:0;padding:8px 12px;margin:3px;cursor:pointer}
-#work{display:flex;flex-wrap:wrap;gap:16px}#work>*{flex:1 1 420px}iframe{width:100%;height:80vh;border:1px solid #bcd}input,textarea{padding:5px;box-sizing:border-box}label{display:block}label input,textarea{width:100%}td input{width:100%}.HIGH{color:#a40000}.MEDIUM{color:#8a5a00}.card{display:inline-block;background:#fff;border-top:3px solid #174a8b;padding:8px 16px;margin:0 8px 12px 0}.card b{display:block;font-size:24px}#list button{display:block;width:100%;text-align:left}</style>
-<h1>Invoice check</h1><p>AI reads. Rules check. You decide. No money is paid by this tool.</p>
-<input type="file" id="f" accept=".pdf,.png,.jpg,.jpeg"><button id="up">Upload and read</button> <span id="msg" role="status"></span>
-<div id="counts"></div><input id="q" placeholder="Search vendor or invoice number" aria-label="Search"> <select id="st" aria-label="Status"><option value="">All statuses</option><option>NEEDS_REVIEW</option><option>READY_FOR_APPROVAL</option><option>DUPLICATE_FLAGGED</option><option>APPROVED</option><option>REJECTED</option><option>PROCESSING_FAILED</option></select><div id="list"></div><div id="work"></div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartDocs Invoice Checker · Council AP Review</title>
+<style>
+  :root {
+    --navy: #0f2942;
+    --navy-2: #173a5e;
+    --brand: #1d5fa7;
+    --brand-hover: #154a85;
+    --bg: #f3f6fa;
+    --surface: #ffffff;
+    --border: #d9e2ec;
+    --text: #102a43;
+    --muted: #627d98;
+    --ok: #0e7c4f;
+    --ok-bg: #e6f6ee;
+    --ok-bd: #9bd6b9;
+    --warn: #925400;
+    --warn-bg: #fff7e6;
+    --warn-bd: #f5cc7f;
+    --err: #a81c2b;
+    --err-bg: #fdecef;
+    --err-bd: #efb3ba;
+    --slate-bg: #eef2f6;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(15, 41, 66, 0.08), 0 1px 2px rgba(15, 41, 66, 0.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  /* Header */
+  header {
+    background: linear-gradient(135deg, var(--navy), var(--navy-2));
+    color: #fff;
+    padding: 16px 24px;
+    box-shadow: 0 2px 6px rgba(15, 41, 66, 0.16);
+  }
+  .header-inner {
+    max-width: 1480px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.14);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: #cbd9e8;
+  }
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .mode-pill, .user-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .mode-pill.mock {
+    background: #fef3c7;
+    color: #78350f;
+    border-color: #f59e0b;
+  }
+  .mode-pill.live {
+    background: #d1fae5;
+    color: #065f46;
+    border-color: #34d399;
+  }
+  main {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  /* Banner */
+  .banner {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--warn-bd);
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .banner.hidden { display: none; }
+  /* Toast / Status */
+  #msg {
+    min-height: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 0;
+    border-radius: 8px;
+    transition: all 0.15s ease;
+  }
+  #msg.info { padding: 9px 14px; background: #e8f1fb; border: 1px solid #b3d0f0; color: var(--navy); }
+  #msg.ok { padding: 9px 14px; background: var(--ok-bg); border: 1px solid var(--ok-bd); color: var(--ok); }
+  #msg.err { padding: 9px 14px; background: var(--err-bg); border: 1px solid var(--err-bd); color: var(--err); }
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  /* Upload dropzone */
+  .upload-card {
+    padding: 18px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .dropzone {
+    flex: 1 1 380px;
+    border: 2px dashed #b9c9da;
+    border-radius: 8px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    background: #f9fbfd;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--brand);
+    background: #eef5fc;
+  }
+  .dropzone input[type="file"] { display: none; }
+  .dropzone strong { display: block; font-size: 14px; color: var(--navy); }
+  .dropzone span { font-size: 12.5px; color: var(--muted); }
+  .upload-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  /* Buttons */
+  button {
+    font: inherit;
+    font-weight: 600;
+    border-radius: 7px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s, border-color 0.15s;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+  .btn-secondary { background: #fff; color: var(--navy); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--slate-bg); }
+  .btn-approve { background: var(--ok); color: #fff; }
+  .btn-approve:hover:not(:disabled) { background: #0a633f; }
+  .btn-reject { background: #fff; color: var(--err); border-color: var(--err-bd); }
+  .btn-reject:hover:not(:disabled) { background: var(--err-bg); }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--brand);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    text-align: left;
+    box-shadow: var(--shadow);
+  }
+  .kpi:hover { background: #f8fbff; }
+  .kpi.active { outline: 2px solid var(--brand); }
+  .kpi.k-warn { border-top-color: #d97706; }
+  .kpi.k-ok { border-top-color: var(--ok); }
+  .kpi.k-err { border-top-color: var(--err); }
+  .kpi.k-slate { border-top-color: #64748b; }
+  .kpi span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .kpi b { display: block; font-size: 24px; color: var(--navy); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  /* Queue */
+  .queue-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .queue-head h2 { margin: 0; font-size: 15px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, select, textarea {
+    font: inherit;
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid rgba(29, 95, 167, 0.25);
+    border-color: var(--brand);
+  }
+  input:disabled, textarea:disabled { background: #f1f5f9; color: #475569; }
+  .table-wrap { overflow-x: auto; }
+  table.queue-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  table.queue-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+  }
+  table.queue-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid #edf2f7;
+    vertical-align: middle;
+  }
+  table.queue-table tr.row { cursor: pointer; }
+  table.queue-table tr.row:hover { background: #f2f7fc; }
+  table.queue-table tr.row.selected { background: #e8f1fb; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  /* Status Pills */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .pill.READY_FOR_APPROVAL { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-bd); }
+  .pill.NEEDS_REVIEW { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); }
+  .pill.DUPLICATE_FLAGGED, .pill.PROCESSING_FAILED { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-bd); }
+  .pill.APPROVED { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .pill.REJECTED { background: var(--slate-bg); color: #475569; border: 1px solid #cbd5e1; }
+  .pill.tag-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); margin-left: 4px; }
+  .pill.tag-err { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-bd); margin-left: 4px; }
+  /* Workbench */
+  #work { display: none; }
+  #work.open { display: grid; grid-template-columns: minmax(340px, 46%) minmax(380px, 54%); gap: 18px; align-items: start; }
+  @media (max-width: 1024px) { #work.open { grid-template-columns: 1fr; } }
+  .pane-head {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pane-head h2 { margin: 0; font-size: 16px; }
+  .preview-pane { position: sticky; top: 14px; overflow: hidden; }
+  .preview-body { background: #e6ecf2; padding: 12px; min-height: 520px; display: flex; justify-content: center; align-items: flex-start; }
+  .preview-body iframe { width: 100%; height: 76vh; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+  .preview-body img { max-width: 100%; max-height: 76vh; border: 1px solid var(--border); border-radius: 6px; background: #fff; box-shadow: var(--shadow); }
+  .review-body { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .alert {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    border: 1px solid;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .alert.HIGH { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
+  .alert.MEDIUM { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
+  .alert-stack { display: flex; flex-direction: column; gap: 8px; }
+  .alert a, .alert button.link-btn { color: inherit; font-weight: 700; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
+  /* Form Sections */
+  .section {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 13px 14px;
+    background: #fcfdff;
+  }
+  .section h3 {
+    margin: 0 0 11px;
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+  @media (max-width: 600px) { .field-grid { grid-template-columns: 1fr; } }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334e68;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+  }
+  .field input { width: 100%; }
+  .field.unsure input { border-color: #d97706; background: #fffdf5; }
+  .field-hint { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
+  .field-hint.edited { background: #e8f1fb; color: var(--brand); }
+  .field-hint.unsure { background: var(--warn-bg); color: var(--warn); }
+  /* Line items */
+  .items-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .items-table th {
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 6px 5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .items-table td { padding: 5px 4px; }
+  .items-table input { width: 100%; padding: 5px 6px; font-size: 12.5px; }
+  .col-desc { min-width: 150px; }
+  .col-sm { width: 72px; }
+  .col-md { width: 92px; }
+  .save-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 4px;
+  }
+  .dirty-chip { font-size: 12px; font-weight: 600; color: var(--warn); background: var(--warn-bg); border: 1px solid var(--warn-bd); padding: 4px 10px; border-radius: 999px; }
+  /* Decision card */
+  .decision-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .decision-card h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--navy); }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .check-pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid; }
+  .check-pill.pass { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
+  .check-pill.fail { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
+  .check-pill.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
+  .confirm-row { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .confirm-row input { margin-top: 3px; width: auto; }
+  .decision-card textarea { width: 100%; min-height: 68px; resize: vertical; }
+  .decision-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .decision-note { font-size: 12px; color: var(--muted); margin: 0; }
+  /* Audit Timeline */
+  .timeline { display: flex; flex-direction: column; gap: 8px; }
+  .event {
+    border-left: 3px solid var(--brand);
+    padding: 6px 10px;
+    background: #fff;
+    border-radius: 0 6px 6px 0;
+    border-top: 1px solid #edf2f7;
+    border-right: 1px solid #edf2f7;
+    border-bottom: 1px solid #edf2f7;
+    font-size: 12.5px;
+  }
+  .event.APPROVED { border-left-color: var(--ok); }
+  .event.REJECTED { border-left-color: var(--err); }
+  .event.CORRECT { border-left-color: #d97706; }
+  .event-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 600; color: var(--navy); }
+  .event-time { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+  .event-detail { margin-top: 3px; color: #334e68; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <polyline points="9 15 11 17 15 13"/>
+        </svg>
+      </div>
+      <div>
+        <h1>SmartDocs Invoice Checker</h1>
+        <p>City Council Accounts Payable &middot; AI reads &middot; Python validates &middot; Clerk decides &middot; No payments executed</p>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span id="modePill" class="mode-pill">Checking mode&hellip;</span>
+      <span id="userPill" class="user-pill">Clerk</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="mockBanner" class="banner hidden" role="note">
+    <strong>Mock AI Mode is active.</strong> Uploaded invoices return placeholder data for local testing only &mdash; not real Gemini AI extraction. Set <code>MOCK_AI=0</code> and add <code>GEMINI_API_KEY</code> in <code>.env</code> for live reading.
+  </div>
+
+  <div id="msg" role="status" aria-live="polite"></div>
+
+  <section class="card upload-card" aria-label="Upload invoice">
+    <label class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1d5fa7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <div>
+        <strong id="dropTitle">Drop an invoice PDF, PNG, or JPG here &mdash; or click to browse</strong>
+        <span>Max 10 MB &middot; File content is checked by magic bytes &middot; Never auto-approved</span>
+      </div>
+    </label>
+    <div class="upload-actions">
+      <button id="uploadBtn" class="btn-primary" type="button">Upload &amp; Extract</button>
+    </div>
+  </section>
+
+  <section id="counts" class="kpi-grid" aria-label="Invoice summary counts"></section>
+
+  <section class="card" aria-label="Invoice queue">
+    <div class="queue-head">
+      <h2>Invoice Queue</h2>
+      <div class="filters">
+        <input id="searchInput" type="search" placeholder="Search vendor, invoice #, filename&hellip;" aria-label="Search invoices">
+        <select id="statusFilter" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="NEEDS_REVIEW">Needs review</option>
+          <option value="READY_FOR_APPROVAL">Ready for approval</option>
+          <option value="DUPLICATE_FLAGGED">Duplicate flagged</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="PROCESSING_FAILED">Processing failed</option>
+        </select>
+        <button id="refreshBtn" class="btn-secondary btn-sm" type="button">Refresh</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="queue-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Vendor / File</th>
+            <th>Invoice #</th>
+            <th>Date</th>
+            <th class="num">Total</th>
+            <th>Flags</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="work" aria-label="Invoice review workbench"></section>
+</main>
+
 <script>
-const F=["vendor_name","vendor_address","vendor_email","vendor_tax_id","invoice_number","invoice_date","due_date","po_number","currency","subtotal","tax","discount","total","amount_due"],C=["description","quantity","unit_price","tax_rate","tax_amount","line_total"];
-function el(t,p={},...k){const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
-async function api(u,o){msg.textContent="Working…";const r=await fetch(u,o),j=await r.json().catch(()=>({}));if(!r.ok){msg.textContent=j.detail||"Error";throw 0}msg.textContent="";return j}
-const send=(u,m,b)=>api(u,{method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
-async function load(){const a=await api("/api/invoices"),n={};a.forEach(i=>n[i.status]=(n[i.status]||0)+1);
-all=a;counts.replaceChildren(...[["Total",a.length],["To review",n.NEEDS_REVIEW],["Ready",n.READY_FOR_APPROVAL],["Duplicates",n.DUPLICATE_FLAGGED],["Approved",n.APPROVED],["Rejected",n.REJECTED],["With issues",a.filter(i=>i.issues.length).length]].map(([k,x])=>el("span",{className:"card"},k,el("b",{},String(x||0)))));draw()}
-let all=[];function draw(){const t=q.value.toLowerCase();list.replaceChildren(...all.filter(i=>(!st.value||i.status===st.value)&&`${i.data.vendor_name} ${i.data.invoice_number} ${i.filename}`.toLowerCase().includes(t)).map(i=>el("button",{onclick:()=>show(i)},`#${i.id} ${i.data.vendor_name||i.filename} | ${i.data.total??"?"} | ${i.status}`)));if(!list.childNodes.length)list.append("No invoices here. Upload one or change the filter.")}
-q.oninput=st.onchange=draw;
-function show(v){const d=v.data,o=v.original,inputs={},right=el("div",{},el("h2",{},v.status+(d.mock?" (MOCK DATA)":"")));
-if(d.error)right.append(el("p",{className:"HIGH"},"AI could not read this file ("+d.error+"). Type the values or reject."));
-v.issues.forEach(x=>right.append(el("p",{className:x.severity},`${x.severity} ${x.field}: ${x.message}`)));
-v.duplicates.forEach(x=>right.append(el("p",{className:"HIGH"},`${x.kind} duplicate of #${x.id} (${x.status}): ${x.reason} `,el("a",{href:`/api/invoices/${x.id}/file`,target:"_blank"},"Open it"))));
-if(d.uncertain_fields?.length)right.append(el("p",{className:"MEDIUM"},"AI is not sure about: "+d.uncertain_fields.join(", ")));
-F.forEach(k=>{inputs[k]=el("input",{value:d[k]??""});right.append(el("label",{},k.replaceAll("_"," ")+(String(o[k]??"")!==String(d[k]??"")?` (edited, AI said: ${o[k]??"nothing"})`:""),inputs[k]))});
-const body=el("table"),rows=[];const row=it=>{const r={};C.forEach(c=>r[c]=el("input",{value:it[c]??"",placeholder:c,ariaLabel:c}));rows.push(r);body.append(el("tr",{},...C.map(c=>el("td",{},r[c]))))};
-(d.items||[]).forEach(row);
-const note=el("textarea",{placeholder:"Review comment or reject reason"}),ok=el("input",{type:"checkbox"});
-const collect=()=>{const n={...d};delete n.error;F.forEach(k=>n[k]=inputs[k].value.trim()||null);n.items=rows.map(r=>Object.fromEntries(C.map(c=>[c,r[c].value.trim()||null]))).filter(x=>Object.values(x).some(Boolean));return n};
-const act=async p=>{const n=await p;await load();show(n)};
-const dirty=()=>JSON.stringify(F.map(k=>inputs[k].value))!==JSON.stringify(F.map(k=>String(d[k]??"")))||rows.length!==(d.items||[]).length||rows.some((r,i)=>C.some(c=>r[c].value!==String(d.items[i][c]??"")));
-const dec=a=>()=>{if(a&&dirty()){msg.textContent="Save your changes first";return}act(send(`/api/invoices/${v.id}/decision`,"POST",{approve:a,confirmed:ok.checked,comment:note.value}))};
-right.append(body,el("button",{onclick:()=>row({})},"Add line"),el("button",{onclick:()=>act(send(`/api/invoices/${v.id}`,"PUT",collect()))},"Save and check again"),note,el("p",{},ok," I compared this with the original invoice"),el("button",{onclick:dec(true)},"Approve"),el("button",{onclick:dec(false)},"Reject"),el("h3",{},"History"),...v.history.map(h=>el("p",{},`${h.at} ${h.who}: ${h.action} ${h.detail?.comment||""}`)));
-work.replaceChildren(el("iframe",{src:`/api/invoices/${v.id}/file`,title:"Original invoice"}),right)}
-up.onclick=async()=>{if(!f.files[0])return;const b=new FormData();b.append("file",f.files[0]);const v=await api("/api/invoices",{method:"POST",body:b});await load();show(v)};
-load();
+const FIELD_GROUPS = [
+  { title: "Vendor Details", keys: ["vendor_name", "vendor_address", "vendor_email", "vendor_tax_id"] },
+  { title: "Invoice Details", keys: ["invoice_number", "invoice_date", "due_date", "po_number"] },
+  { title: "Currency & Totals", keys: ["currency", "subtotal", "tax", "discount", "total", "amount_due"] },
+];
+const ALL_FIELDS = FIELD_GROUPS.flatMap(g => g.keys);
+const ITEM_COLS = [
+  { key: "description", label: "Description", cls: "col-desc" },
+  { key: "quantity", label: "Qty", cls: "col-sm" },
+  { key: "unit_price", label: "Unit Price", cls: "col-md" },
+  { key: "tax_rate", label: "Tax %", cls: "col-sm" },
+  { key: "tax_amount", label: "Tax Amt", cls: "col-sm" },
+  { key: "line_total", label: "Line Total", cls: "col-md" },
+];
+const STATUS_LABELS = {
+  READY_FOR_APPROVAL: "Ready for approval",
+  NEEDS_REVIEW: "Needs review",
+  DUPLICATE_FLAGGED: "Duplicate flagged",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  PROCESSING_FAILED: "Processing failed",
+};
+
+const msgEl = document.getElementById("msg");
+const fileInput = document.getElementById("fileInput");
+const dropzone = document.getElementById("dropzone");
+const dropTitle = document.getElementById("dropTitle");
+const uploadBtn = document.getElementById("uploadBtn");
+const countsEl = document.getElementById("counts");
+const listEl = document.getElementById("list");
+const workEl = document.getElementById("work");
+const searchInput = document.getElementById("searchInput");
+const statusFilter = document.getElementById("statusFilter");
+
+let allInvoices = [];
+let selectedId = null;
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "className") node.className = v;
+    else if (k === "style") node.setAttribute("style", v);
+    else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v !== undefined && v !== null && v !== false) node[k] = v;
+  }
+  for (const c of children) {
+    if (c !== null && c !== undefined && c !== false) node.append(c);
+  }
+  return node;
+}
+
+function setMsg(text, kind = "info") {
+  msgEl.textContent = text || "";
+  msgEl.className = text ? kind : "";
+}
+
+function labelize(key) {
+  return key.replaceAll("_", " ").replace(/\b\w/g, ch => ch.toUpperCase());
+}
+
+function fmtTime(raw) {
+  if (!raw) return "";
+  const d = new Date(raw.replace(" ", "T"));
+  return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleString();
+}
+
+function diffKeys(before, after) {
+  if (!before || !after) return [];
+  return ALL_FIELDS.filter(k => String(before[k] ?? "") !== String(after[k] ?? ""));
+}
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const errText = j.detail || `Request failed (${r.status})`;
+    setMsg(errText, "err");
+    throw new Error(errText);
+  }
+  return j;
+}
+
+const sendJson = (url, method, body) => api(url, {
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+async function loadMeta() {
+  try {
+    const m = await api("/api/meta");
+    document.getElementById("userPill").textContent = `Clerk: ${m.user}`;
+    const pill = document.getElementById("modePill");
+    if (m.mock_ai) {
+      pill.textContent = "MOCK AI MODE";
+      pill.className = "mode-pill mock";
+      document.getElementById("mockBanner").classList.remove("hidden");
+    } else {
+      pill.textContent = `Gemini Live (${m.model})`;
+      pill.className = "mode-pill live";
+      document.getElementById("mockBanner").classList.add("hidden");
+    }
+  } catch { /* ignore meta fetch error */ }
+}
+
+function renderCounts() {
+  const n = {};
+  allInvoices.forEach(i => { n[i.status] = (n[i.status] || 0) + 1; });
+  const withIssues = allInvoices.filter(i => i.issues.length > 0).length;
+  const defs = [
+    ["Total invoices", allInvoices.length, "", ""],
+    ["Needs review", n.NEEDS_REVIEW || 0, "k-warn", "NEEDS_REVIEW"],
+    ["Ready", n.READY_FOR_APPROVAL || 0, "k-ok", "READY_FOR_APPROVAL"],
+    ["Duplicates", n.DUPLICATE_FLAGGED || 0, "k-err", "DUPLICATE_FLAGGED"],
+    ["Approved", n.APPROVED || 0, "k-ok", "APPROVED"],
+    ["Rejected", n.REJECTED || 0, "k-slate", "REJECTED"],
+    ["With issues", withIssues, "k-err", "__ISSUES__"],
+  ];
+  countsEl.replaceChildren(...defs.map(([label, value, cls, filterVal]) =>
+    el("button", {
+      type: "button",
+      className: `kpi ${cls}` + ((statusFilter.value === filterVal && filterVal !== "__ISSUES__") ? " active" : ""),
+      onClick: () => {
+        if (filterVal === "__ISSUES__") {
+          statusFilter.value = "";
+          drawQueue(true);
+        } else {
+          statusFilter.value = filterVal;
+          drawQueue(false);
+        }
+        renderCounts();
+      },
+    }, el("span", {}, label), el("b", {}, String(value)))
+  ));
+}
+
+function drawQueue(onlyIssues = false) {
+  const q = searchInput.value.trim().toLowerCase();
+  const st = statusFilter.value;
+  const filtered = allInvoices.filter(i => {
+    if (onlyIssues && !i.issues.length) return false;
+    if (st && i.status !== st) return false;
+    if (!q) return true;
+    const hay = `${i.data.vendor_name || ""} ${i.data.invoice_number || ""} ${i.filename || ""} ${i.id}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (!filtered.length) {
+    listEl.replaceChildren(el("tr", {}, el("td", { colSpan: 7, className: "empty" }, "No invoices match your filter. Upload a PDF, PNG, or JPG above.")));
+    return;
+  }
+
+  listEl.replaceChildren(...filtered.map(i => {
+    const flags = el("td", {});
+    if (i.issues.length) flags.append(el("span", { className: "pill tag-err" }, `${i.issues.length} issue${i.issues.length > 1 ? "s" : ""}`));
+    if (i.duplicates.length) flags.append(el("span", { className: "pill tag-err" }, "DUP"));
+    if (i.uncertain_fields?.length) flags.append(el("span", { className: "pill tag-warn" }, "Unsure"));
+    if (i.data.mock) flags.append(el("span", { className: "pill tag-warn" }, "MOCK"));
+    if (!flags.childNodes.length) flags.append(el("span", { style: "color:#627d98;font-size:12px" }, "Clean"));
+
+    return el("tr", {
+      className: "row" + (i.id === selectedId ? " selected" : ""),
+      onClick: () => openInvoice(i.id),
+    },
+      el("td", {}, `#${i.id}`),
+      el("td", {}, el("strong", {}, i.data.vendor_name || i.filename), i.data.vendor_name ? el("div", { style: "font-size:11.5px;color:#627d98" }, i.filename) : null),
+      el("td", {}, i.data.invoice_number || "—"),
+      el("td", {}, i.data.invoice_date || "—"),
+      el("td", { className: "num" }, i.data.total ?? "—"),
+      flags,
+      el("td", {}, el("span", { className: `pill ${i.status}` }, STATUS_LABELS[i.status] || i.status)),
+    );
+  }));
+}
+
+async function loadInvoices() {
+  try {
+    allInvoices = await api("/api/invoices");
+    renderCounts();
+    drawQueue(false);
+    if (selectedId) {
+      const updated = allInvoices.find(x => x.id === selectedId);
+      if (updated) renderWorkbench(updated);
+    }
+  } catch { /* message already displayed */ }
+}
+
+function openInvoice(id) {
+  const inv = allInvoices.find(x => x.id === id);
+  if (!inv) return;
+  selectedId = id;
+  drawQueue(false);
+  renderWorkbench(inv);
+  workEl.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderWorkbench(v) {
+  const d = v.data || {};
+  const o = v.original || {};
+  const closed = v.stored_status === "APPROVED" || v.stored_status === "REJECTED";
+  const unsureSet = new Set(v.uncertain_fields || []);
+  const hasExactDup = v.duplicates.some(x => x.kind === "EXACT");
+  const needsComment = v.duplicates.length > 0 || unsureSet.size > 0;
+
+  // Left preview pane
+  const isImage = (v.mime || "").startsWith("image/");
+  const fileUrl = `/api/invoices/${v.id}/file`;
+  const previewContent = isImage
+    ? el("img", { src: fileUrl, alt: `Original invoice ${v.filename}` })
+    : el("iframe", { src: fileUrl, title: `Original invoice ${v.filename}` });
+
+  const leftPane = el("div", { className: "card preview-pane" },
+    el("div", { className: "pane-head" },
+      el("h2", {}, `Original: ${v.filename}`),
+      el("a", { href: fileUrl, target: "_blank", rel: "noopener" }, "Open in new tab")
+    ),
+    el("div", { className: "preview-body" }, previewContent)
+  );
+
+  // Right review pane
+  const rightBody = el("div", { className: "review-body" });
+
+  // Alert cards
+  const alerts = el("div", { className: "alert-stack" });
+  if (d.error) {
+    alerts.append(el("div", { className: "alert HIGH" },
+      el("div", {}, el("strong", {}, `Extraction failed (${d.error}): `), d.error_detail || "Enter the values manually or reject this invoice.")
+    ));
+  }
+  v.issues.forEach(x => alerts.append(el("div", { className: `alert ${x.severity}` },
+    el("div", {}, el("strong", {}, `${x.severity} · ${labelize(x.field)}: `), x.message)
+  )));
+  v.duplicates.forEach(x => alerts.append(el("div", { className: "alert HIGH" },
+    el("div", {}, el("strong", {}, `${x.kind} duplicate of #${x.id} (${x.status}): `), x.reason),
+    el("button", { type: "button", className: "link-btn", onClick: () => openInvoice(x.id) }, "Open #" + x.id)
+  )));
+  if (unsureSet.size) {
+    alerts.append(el("div", { className: "alert MEDIUM" },
+      el("div", {}, el("strong", {}, "AI uncertain fields: "), [...unsureSet].join(", "), ". Verify carefully against the original scan.")
+    ));
+  }
+  if (alerts.childNodes.length) rightBody.append(alerts);
+
+  // Form sections
+  const inputs = {};
+  for (const group of FIELD_GROUPS) {
+    const grid = el("div", { className: "field-grid" });
+    for (const k of group.keys) {
+      const edited = String(o[k] ?? "") !== String(d[k] ?? "");
+      const unsure = unsureSet.has(k);
+      const labelEl = el("label", { htmlFor: `f_${k}` }, el("span", {}, labelize(k)));
+      if (edited) labelEl.append(el("span", { className: "field-hint edited" }, `Edited (AI: ${o[k] ?? "null"})`));
+      else if (unsure) labelEl.append(el("span", { className: "field-hint unsure" }, "AI unsure"));
+      inputs[k] = el("input", { id: `f_${k}`, value: d[k] ?? "", disabled: closed });
+      grid.append(el("div", { className: "field" + (unsure ? " unsure" : "") }, labelEl, inputs[k]));
+    }
+    rightBody.append(el("div", { className: "section" }, el("h3", {}, group.title), grid));
+  }
+
+  // Line items table
+  const itemRows = [];
+  const tbody = el("tbody", {});
+  const addLine = (it = {}) => {
+    const r = {};
+    const tr = el("tr", {});
+    for (const col of ITEM_COLS) {
+      r[col.key] = el("input", {
+        value: it[col.key] ?? "",
+        placeholder: col.label,
+        ariaLabel: col.label,
+        disabled: closed,
+      });
+      tr.append(el("td", { className: col.cls }, r[col.key]));
+    }
+    const delBtn = el("button", {
+      type: "button",
+      className: "btn-reject btn-sm",
+      title: "Remove line",
+      disabled: closed,
+      onClick: () => {
+        const idx = itemRows.indexOf(r);
+        if (idx >= 0) itemRows.splice(idx, 1);
+        tr.remove();
+        syncDirtyState();
+      },
+    }, "×");
+    tr.append(el("td", {}, delBtn));
+    itemRows.push(r);
+    tbody.append(tr);
+  };
+  (d.items || []).forEach(addLine);
+
+  const itemsTable = el("table", { className: "items-table" },
+    el("thead", {}, el("tr", {}, ...ITEM_COLS.map(c => el("th", { className: c.cls }, c.label)), el("th", {}, ""))),
+    tbody
+  );
+  const itemsSection = el("div", { className: "section" },
+    el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px" },
+      el("h3", { style: "margin:0" }, "Line Items"),
+      !closed ? el("button", { type: "button", className: "btn-secondary btn-sm", onClick: () => { addLine({}); syncDirtyState(); } }, "+ Add line") : null
+    ),
+    el("div", { className: "table-wrap" }, itemsTable)
+  );
+  rightBody.append(itemsSection);
+
+  const collectData = () => {
+    const next = { ...d };
+    delete next.error;
+    delete next.error_detail;
+    ALL_FIELDS.forEach(k => { next[k] = inputs[k].value.trim() || null; });
+    next.items = itemRows
+      .map(r => Object.fromEntries(ITEM_COLS.map(c => [c.key, r[c.key].value.trim() || null])))
+      .filter(obj => Object.values(obj).some(Boolean));
+    return next;
+  };
+
+  const isDirty = () => {
+    const origItems = d.items || [];
+    if (ALL_FIELDS.some(k => inputs[k].value !== String(d[k] ?? ""))) return true;
+    if (itemRows.length !== origItems.length) return true;
+    return itemRows.some((r, idx) => ITEM_COLS.some(c => r[c.key].value !== String(origItems[idx]?.[c.key] ?? "")));
+  };
+
+  const dirtyChip = el("span", { className: "dirty-chip", style: "display:none" }, "Unsaved changes — save before approving");
+  const approveBtn = el("button", { type: "button", className: "btn-approve" }, "Approve invoice");
+  const rejectBtn = el("button", { type: "button", className: "btn-reject", disabled: closed }, "Reject invoice");
+  const confirmCb = el("input", { type: "checkbox", disabled: closed });
+  const commentBox = el("textarea", {
+    disabled: closed,
+    placeholder: needsComment
+      ? "Required: describe what you checked for uncertain fields / potential duplicate, or give a reject reason."
+      : "Optional comment for approval; required reason for rejection.",
+  });
+  const blockReasonEl = el("p", { className: "decision-note" });
+
+  function syncDirtyState() {
+    const dirty = !closed && isDirty();
+    dirtyChip.style.display = dirty ? "inline-flex" : "none";
+    const blockedReasons = [];
+    if (closed) blockedReasons.push(`Invoice is already ${v.stored_status}.`);
+    else {
+      if (v.stored_status === "PROCESSING_FAILED" || v.issues.length) blockedReasons.push("Fix all validation issues first.");
+      if (hasExactDup) blockedReasons.push("Exact duplicate cannot be approved.");
+      if (dirty) blockedReasons.push("Save your edits first.");
+      if (!confirmCb.checked) blockedReasons.push("Tick the confirmation box.");
+    }
+    approveBtn.disabled = blockedReasons.length > 0;
+    blockReasonEl.textContent = blockedReasons.length
+      ? "Approval blocked: " + blockedReasons.join(" ")
+      : "Ready for your decision. Approval records your sign-off only; no payment is sent.";
+  }
+
+  Object.values(inputs).forEach(inp => inp.addEventListener("input", syncDirtyState));
+  tbody.addEventListener("input", syncDirtyState);
+  confirmCb.addEventListener("change", syncDirtyState);
+
+  if (!closed) {
+    rightBody.append(el("div", { className: "save-bar" },
+      el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        el("button", {
+          type: "button",
+          className: "btn-primary",
+          onClick: async () => {
+            setMsg("Saving and re-validating…", "info");
+            try {
+              const updated = await sendJson(`/api/invoices/${v.id}`, "PUT", collectData());
+              setMsg(`Saved invoice #${updated.id}. Status: ${STATUS_LABELS[updated.status] || updated.status}.`, "ok");
+              await loadInvoices();
+              renderWorkbench(updated);
+            } catch { /* shown */ }
+          },
+        }, "Save & Re-validate"),
+        el("button", {
+          type: "button",
+          className: "btn-secondary",
+          onClick: () => renderWorkbench(v),
+        }, "Reset edits")
+      ),
+      dirtyChip
+    ));
+  }
+
+  const doDecision = async (approve) => {
+    if (approve && isDirty()) {
+      setMsg("Save your changes before approving.", "err");
+      return;
+    }
+    setMsg(approve ? "Recording approval…" : "Recording rejection…", "info");
+    try {
+      const updated = await sendJson(`/api/invoices/${v.id}/decision`, "POST", {
+        approve,
+        confirmed: confirmCb.checked,
+        comment: commentBox.value,
+      });
+      setMsg(`Invoice #${updated.id} marked as ${updated.status}.`, "ok");
+      await loadInvoices();
+      renderWorkbench(updated);
+    } catch { /* shown */ }
+  };
+  approveBtn.addEventListener("click", () => doDecision(true));
+  rejectBtn.addEventListener("click", () => doDecision(false));
+
+  const decisionCard = el("div", { className: "decision-card" },
+    el("h3", {}, "Clerk Decision & Safeguards"),
+    el("div", { className: "checks" },
+      el("span", { className: "check-pill " + (v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "fail" : "pass") },
+        v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "Validation failed" : "Validation passed"),
+      el("span", { className: "check-pill " + (hasExactDup ? "fail" : v.duplicates.length ? "warn" : "pass") },
+        hasExactDup ? "Exact duplicate" : v.duplicates.length ? "Potential duplicate" : "No duplicate"),
+      el("span", { className: "check-pill " + (unsureSet.size ? "warn" : "pass") },
+        unsureSet.size ? `${unsureSet.size} unsure field(s)` : "All fields confident")
+    ),
+    el("label", { className: "confirm-row" }, confirmCb, "I compared all extracted fields, line items, and totals against the original invoice."),
+    commentBox,
+    el("div", { className: "decision-btns" }, approveBtn, rejectBtn),
+    blockReasonEl
+  );
+  rightBody.append(decisionCard);
+
+  // Audit history
+  const timeline = el("div", { className: "timeline" });
+  (v.history || []).forEach(h => {
+    let summary = "";
+    if (h.detail?.comment) summary = `Comment: "${h.detail.comment}"`;
+    else if (h.action === "CORRECT") {
+      const changed = diffKeys(h.detail?.before, h.detail?.after);
+      summary = changed.length ? `Edited fields: ${changed.map(labelize).join(", ")}` : "Updated line items / saved values";
+    } else if (h.action === "UPLOAD") {
+      summary = `Uploaded ${h.detail?.filename || v.filename}${h.detail?.mock ? " (mock extraction)" : ""}`;
+    }
+    timeline.append(el("div", { className: `event ${h.action}` },
+      el("div", { className: "event-top" },
+        el("span", {}, `${h.action} · ${h.who}`),
+        el("span", { className: "event-time" }, fmtTime(h.at))
+      ),
+      summary ? el("div", { className: "event-detail" }, summary) : null
+    ));
+  });
+  rightBody.append(el("div", { className: "section" }, el("h3", {}, "Audit History"), timeline));
+
+  const rightPane = el("div", { className: "card" },
+    el("div", { className: "pane-head" },
+      el("h2", {}, `Invoice #${v.id} Review`),
+      el("div", {},
+        el("span", { className: `pill ${v.status}` }, STATUS_LABELS[v.status] || v.status),
+        d.mock ? el("span", { className: "pill tag-warn" }, "MOCK DATA") : null
+      )
+    ),
+    rightBody
+  );
+
+  workEl.className = "open";
+  workEl.replaceChildren(leftPane, rightPane);
+  syncDirtyState();
+}
+
+// Upload handling (click + drag-and-drop)
+fileInput.addEventListener("change", () => {
+  dropTitle.textContent = fileInput.files[0]
+    ? `Selected: ${fileInput.files[0].name}`
+    : "Drop an invoice PDF, PNG, or JPG here — or click to browse";
+});
+["dragenter", "dragover"].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add("drag"); }));
+["dragleave", "drop"].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove("drag"); }));
+dropzone.addEventListener("drop", e => {
+  if (e.dataTransfer.files?.length) {
+    fileInput.files = e.dataTransfer.files;
+    dropTitle.textContent = `Selected: ${fileInput.files[0].name}`;
+  }
+});
+
+uploadBtn.addEventListener("click", async () => {
+  const f = fileInput.files[0];
+  if (!f) { setMsg("Choose a PDF, PNG, or JPG invoice first.", "err"); return; }
+  uploadBtn.disabled = true;
+  setMsg(`Uploading and extracting "${f.name}"…`, "info");
+  try {
+    const body = new FormData();
+    body.append("file", f);
+    const inv = await api("/api/invoices", { method: "POST", body });
+    fileInput.value = "";
+    dropTitle.textContent = "Drop an invoice PDF, PNG, or JPG here — or click to browse";
+    await loadInvoices();
+    selectedId = inv.id;
+    drawQueue(false);
+    renderWorkbench(inv);
+    setMsg(`Uploaded invoice #${inv.id}. Status: ${STATUS_LABELS[inv.status] || inv.status}.`, inv.status === "PROCESSING_FAILED" ? "err" : "ok");
+  } catch { /* message shown */ }
+  finally { uploadBtn.disabled = false; }
+});
+
+searchInput.addEventListener("input", () => drawQueue(false));
+statusFilter.addEventListener("change", () => { renderCounts(); drawQueue(false); });
+document.getElementById("refreshBtn").addEventListener("click", () => { setMsg("Refreshing…", "info"); loadInvoices().then(() => setMsg("", "info")); });
+
+loadMeta();
+loadInvoices();
 </script>
+</body>
+</html>
