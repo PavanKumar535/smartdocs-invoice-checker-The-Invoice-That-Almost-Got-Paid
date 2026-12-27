@@ -100,16 +100,34 @@ python -m uvicorn app.main:app --reload
 - Image blur detection runs on PNG/JPEG scans only (not embedded PDF raster images yet).
 - Render free PostgreSQL expires after 30 days and free web services spin down after inactivity.
 
-### Deployment (Render Blueprint)
+## Deployment (Render)
 
-> **Status:** `render.yaml` and `Dockerfile` are ready and tested locally, **not yet deployed publicly** (requires your Render account login and secret environment variables).
+**Status: Successfully deployed and live.**
 
-1. Sign in at https://render.com/ and click **New → Blueprint**.
-2. Connect `https://github.com/PavanKumar535/smartdocs-invoice-checker-The-Invoice-That-Almost-Got-Paid` (branch `improvements-and-testing`).
-3. Render reads `render.yaml`, provisions `smartdocs-db` (free PostgreSQL) + Docker web service with `/health`.
-4. Fill in the secret env vars (`sync: false`): `CLERK_USER`, `CLERK_PASS`, and your `GEMINI_API_KEY`.
-5. Deploy, open the public `https://<your-service>.onrender.com`, click **Explore Demo Application**, and verify `/health` and invoice `#9`, `#2`, `#6`, `#5`, `#4`.
+- Hosting: Render Web Service (Docker)
+- Database: Render PostgreSQL
+- GitHub repository: https://github.com/PavanKumar535/smartdocs-invoice-checker-The-Invoice-That-Almost-Got-Paid
+- Deployment branch: `main`
+- Latest deployment commit: `c296715`
+- Health check: `/health`
+- Application URL: https://smartdocs-invoice-checker-8yl1.onrender.com
 
+### Accessing the Demo
+
+1. Open https://smartdocs-invoice-checker-8yl1.onrender.com.
+2. Click **Explore Demo Application**.
+3. The application opens in isolated, read-only Demo Mode.
+4. Explore all 9 synthetic invoices without requiring clerk credentials.
+
+Demo Mode does not expose production invoice records or permit uploads, edits, approvals, or rejections.
+
+### Deployment Configuration
+
+Render is configured for automatic deployment when changes are pushed to the `main` branch.
+
+The application uses Docker and Render PostgreSQL. The `/health` endpoint is configured for service health checks.
+
+**Free-tier limitations:** The web service may spin down after inactivity, causing cold-start delays. The free PostgreSQL database has a limited lifetime, so persistent production use requires an appropriate database plan.
 ---
 
 ## How I checked it works
