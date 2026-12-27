@@ -25,7 +25,9 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
-engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+db_url = os.environ["DATABASE_URL"]
+connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
+engine = create_engine(db_url, pool_pre_ping=True, connect_args=connect_args)
 Base = declarative_base()
 
 
