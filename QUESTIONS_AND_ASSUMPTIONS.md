@@ -1,13 +1,20 @@
-# Questions and assumptions
-| Question for the council | Why it matters | My assumption |
-|---|---|---|
-| How was the invoice paid twice? | It decides which duplicate check matters | Same invoice entered twice |
-| Can the tool read old payment records? | Old payments can be duplicated | No |
-| Are invoice numbers unique per vendor? | Used to block duplicates | Yes |
-| Which currencies and tax types? | Total check | One currency, subtotal + tax - discount |
-| What rounding difference is allowed? | False warnings | 0.02 |
-| Are there credit notes or part payments? | Negative or repeated values | Not handled |
-| Who can approve? Is a second person needed? | Fraud risk | One clerk |
-| Can invoices be sent to an outside AI? Where must data stay? | Privacy | Test data only until agreed |
-| How long must records be kept? | Storage and audit | Not decided; nothing is deleted |
-| Which payment system is used? | Export later | No connection; nothing is paid |
+# Questions and Assumptions
+
+> **Note:** No council stakeholder has answered these questions yet. The assumptions below keep the prototype moving safely without pretending answers were given.
+
+| Question for the council | Why it matters | Prototype assumption | What changes if the council answers differently |
+|---|---|---|---|
+| **How did last month's double payment actually happen?** | Determines which duplicate check is highest priority (same file, re-scan, vendor typo, or ERP re-entry). | Same invoice uploaded twice (same file or re-scan with same vendor + invoice number). | Add fuzzy vendor matching (e.g., edit distance / tax-ID match) or integrate directly with ERP payment ledger. |
+| **Supported invoice formats?** | Scanned TIFFs, multi-page PDFs, HEIC phone photos, Word/Excel, or email attachments need different pipelines. | Single-file PDF, PNG, or JPG under 10 MB, checked via magic bytes. | Add HEIC/TIFF conversion, page-limit handling, email ingestion, or larger upload streaming to object storage. |
+| **Supported languages & scripts?** | Non-English invoices, accents, or regional numerals change OCR accuracy and clerk review load. | English text invoices with Latin digits. | Add multilingual extraction tests, localized date/number parsing, and language-aware review routing. |
+| **Invoice processing volume (weekly & peak)?** | Controls DB design, pagination, background job queues, and API rate/cost budgets. | Prototype scale (tens of invoices in queue, synchronous extraction). | Add Celery/background worker queue, server-side pagination, indexes, and remove full-table duplicate scans. |
+| **Is a master vendor database available?** | Matching against verified supplier records catches fake vendors and normalizes spellings (`Ltd` vs `Limited`). | No vendor master table; normalized free-text vendor names are compared. | Add a `vendors` table with canonical IDs, tax IDs, and supplier aliases. |
+| **Is purchase order (PO) / goods-received matching needed?** | 2-way/3-way matching catches unauthorized spend and over-billing, not just bad arithmetic. | `po_number` is extracted for human inspection only; no PO verification. | Integrate PO table/API to compare quantities, unit prices, and approved budgets. |
+| **What duplicate detection rules should block approval?** | Too strict blocks legitimate re-issues or part-payments; too loose allows double payments. | Exact match (`hash` or normalized vendor + invoice #) **blocks** approval; potential match (same # + total, or vendor + date + total) requires a written clerk note. | Adjust rule thresholds for recurring invoices, utility bills, or milestone payments. |
+| **Which currencies, tax rules, and rounding tolerance apply?** | Multi-currency, line-level mixed VAT/GST, reverse-charge tax, or European comma decimals affect validation. | One currency per invoice; `subtotal + tax - discount == total` within `0.02` rounding tolerance; currency symbols (`₹`, `$`, `£`, `€`) parsed safely while rejecting ambiguous formats like `100,50`. | Add line-level tax checks, explicit locale decimal handling, credit-note support (`total < 0`), and configurable tolerance. |
+| **How are supplier bank account detail changes handled?** | Bank-change fraud ("BEC") is one of the highest-loss risks for city councils. | Not extracted or checked in this prototype; tool never pays money. | Never accept bank changes from invoices alone; add out-of-band callback verification and immutable vendor bank records. |
+| **Who can approve, and is dual approval needed above a threshold?** | Segregation of duties prevents fraud and careless mistakes on high-value invoices. | Single clerk login (HTTP Basic Auth) with one mandatory confirmation checkbox. | Add SSO/RBAC (`clerk`, `manager`, `admin`), personal user IDs, and two-person approval above a council threshold (e.g., £5,000). |
+| **What audit history is required?** | Public-sector audits require tamper-evident records of who changed what, when, and why. | Append-only `audit_logs` table storing `UPLOAD`, `CORRECT` (before/after JSON), `APPROVED`, `REJECTED` with UTC timestamps and clerk comments. | Move logs to write-once/WORM storage, capture IP/session metadata, and export signed audit reports. |
+| **How long must invoices and logs be kept?** | Drives storage cost, backups, GDPR/FOI obligations, and deletion policies. | Nothing is deleted in the prototype; files stored as DB BLOBs. | Move original files to encrypted object storage (S3/Azure Blob) with retention lifecycle policies. |
+| **Can invoices be sent to an external AI API, and where must data stay?** | Supplier invoices contain personal/financial data; free-tier AI APIs may allow provider data usage. | **Synthetic/fake invoices only** until legal/DPO approves a paid, zero-data-retention / regional enterprise endpoint. | Switch to regional Vertex AI / Azure OpenAI / self-hosted open-weights OCR under a council DPA. |
+| **Which payment/ERP system is used?** | Shapes future export format (CSV, JSON, API) and historical duplicate checks. | Standalone review tool; **no payment execution** and no link to historical paid invoices. | Import historical paid invoice keys for duplicate checking and export approved invoices in the ERP's schema. |
