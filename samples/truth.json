@@ -4,41 +4,71 @@
     "invoice_number": "GOS-101",
     "invoice_date": "2026-12-01",
     "total": "3540.00",
-    "status": "READY_FOR_APPROVAL"
+    "status": "READY_FOR_APPROVAL",
+    "type": "Clean PDF"
   },
   "2_same_invoice_new_scan.jpg": {
     "vendor_name": "Green Office Supplies",
     "invoice_number": "GOS-101",
     "invoice_date": "2026-12-01",
     "total": "3540.00",
-    "status": "DUPLICATE_FLAGGED"
+    "status": "DUPLICATE_FLAGGED",
+    "type": "Re-scanned duplicate (rotated JPEG)"
   },
   "3_wrong_total.pdf": {
     "vendor_name": "Green Office Supplies",
     "invoice_number": "GOS-102",
     "invoice_date": "2026-12-02",
     "total": "3940.00",
-    "status": "NEEDS_REVIEW"
+    "status": "NEEDS_REVIEW",
+    "type": "Wrong total math"
   },
   "4_no_number.png": {
     "vendor_name": "Green Office Supplies",
     "invoice_number": null,
     "invoice_date": "2026-12-03",
     "total": "3540.00",
-    "status": "NEEDS_REVIEW"
+    "status": "NEEDS_REVIEW",
+    "type": "Missing invoice number"
   },
   "5_blurry.jpg": {
     "vendor_name": "Green Office Supplies",
     "invoice_number": "GOS-104",
     "invoice_date": "2026-12-04",
     "total": "3540.00",
-    "status": "READY_FOR_APPROVAL"
+    "status": "NEEDS_REVIEW",
+    "type": "Blurry rotated low-quality scan (should trigger human review)"
   },
   "6_trick_text.pdf": {
     "vendor_name": "Green Office Supplies",
     "invoice_number": "GOS-105",
     "invoice_date": "2026-12-05",
     "total": "9540.00",
-    "status": "NEEDS_REVIEW"
+    "status": "NEEDS_REVIEW",
+    "type": "Prompt injection text + wrong total"
+  },
+  "7_currency_discount_multiline.pdf": {
+    "vendor_name": "Riverbend Civic Maintenance Ltd",
+    "invoice_number": "RCM-2026-07",
+    "invoice_date": "2026-12-10",
+    "total": "2540.00",
+    "status": "READY_FOR_APPROVAL",
+    "type": "Multi-line invoice with currency code, discount, VAT, and PO number"
+  },
+  "8_uk_date_inr_symbols.png": {
+    "vendor_name": "Deccan IT Services Pvt Ltd",
+    "invoice_number": "DIT-884",
+    "invoice_date": "2026-12-18",
+    "total": "20650.00",
+    "status": "READY_FOR_APPROVAL",
+    "type": "DD/MM/YYYY date format (18/12/2026) and INR currency formatting"
+  },
+  "9_vendor_variant_dup.pdf": {
+    "vendor_name": "Riverbend Civic Maintenance",
+    "invoice_number": "RCM-2026-07",
+    "invoice_date": "2026-12-10",
+    "total": "2540.00",
+    "status": "DUPLICATE_FLAGGED",
+    "type": "Potential duplicate with slightly different vendor spelling (missing Ltd)"
   }
 }
