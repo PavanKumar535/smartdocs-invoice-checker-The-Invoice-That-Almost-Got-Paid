@@ -3,507 +3,1015 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SmartDocs Invoice Checker · Council AP Review</title>
+<title>SmartDocs Invoice Checker · Council Accounts Payable</title>
 <style>
+  /* ================= DESIGN SYSTEM ================= */
   :root {
-    --navy: #0f2942;
-    --navy-2: #173a5e;
-    --brand: #1d5fa7;
-    --brand-hover: #154a85;
-    --bg: #f3f6fa;
+    --font: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --bg: #f6f8fb;
     --surface: #ffffff;
-    --border: #d9e2ec;
-    --text: #102a43;
-    --muted: #627d98;
-    --ok: #0e7c4f;
-    --ok-bg: #e6f6ee;
-    --ok-bd: #9bd6b9;
-    --warn: #925400;
-    --warn-bg: #fff7e6;
-    --warn-bd: #f5cc7f;
-    --err: #a81c2b;
-    --err-bg: #fdecef;
-    --err-bd: #efb3ba;
-    --slate-bg: #eef2f6;
-    --radius: 10px;
-    --shadow: 0 1px 3px rgba(15, 41, 66, 0.08), 0 1px 2px rgba(15, 41, 66, 0.04);
+    --surface-sub: #f8fafc;
+    --sidebar-bg: #f8f9fc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --muted-2: #94a3b8;
+    --brand: #163a63;
+    --brand-hover: #0f2b4a;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-bd: #bfdbfe;
+    --ok: #047857;
+    --ok-soft: #ecfdf5;
+    --ok-bd: #a7f3d0;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --warn-bd: #fde68a;
+    --err: #b91c1c;
+    --err-soft: #fef2f2;
+    --err-bd: #fecaca;
+    --slate-soft: #f1f5f9;
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 10px;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+    --sidebar-w: 240px;
+    --topbar-h: 58px;
   }
+
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    font: 14px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    font: 13.5px/1.5 var(--font);
+    color: var(--ink);
     background: var(--bg);
-    color: var(--text);
+    -webkit-font-smoothing: antialiased;
   }
-  /* Header */
-  header {
-    background: linear-gradient(135deg, var(--navy), var(--navy-2));
-    color: #fff;
-    padding: 16px 24px;
-    box-shadow: 0 2px 6px rgba(15, 41, 66, 0.16);
+  .mono, .num { font-variant-numeric: tabular-nums; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select, textarea { font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: 0.52; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, 0.35);
+    outline-offset: 1px;
   }
-  .header-inner {
-    max-width: 1480px;
-    margin: 0 auto;
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+
+  /* ================= APP SHELL ================= */
+  .shell {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    min-height: 100vh;
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .brand-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.14);
-    display: grid;
-    place-items: center;
+  .sidebar {
+    width: var(--sidebar-w);
     flex-shrink: 0;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    transition: transform 0.2s ease;
   }
-  .brand h1 {
-    margin: 0;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+  .sidebar-brand {
+    height: var(--topbar-h);
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
   }
-  .brand p {
-    margin: 2px 0 0;
+  .logo-mark {
+    width: 30px; height: 30px;
+    border-radius: 7px;
+    background: var(--brand);
+    color: #fff;
+    display: grid; place-items: center;
+    flex-shrink: 0;
+    box-shadow: var(--shadow-xs);
+  }
+  .brand-name { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); line-height: 1.15; }
+  .brand-sub { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .nav-scroll { flex: 1; overflow-y: auto; padding: 14px 10px; display: flex; flex-direction: column; gap: 18px; }
+  .nav-group-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-2);
+    padding: 0 10px 6px;
+  }
+  .nav-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border: 0;
+    background: transparent;
+    border-radius: var(--r-sm);
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .nav-item svg { color: var(--muted); flex-shrink: 0; }
+  .nav-item:hover { background: #edf1f6; color: var(--ink); }
+  .nav-item.active {
+    background: #ffffff;
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: var(--shadow-xs), inset 0 0 0 1px var(--border);
+  }
+  .nav-item.active svg { color: var(--brand); }
+  .nav-badge {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .nav-badge.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-bd); }
+  .nav-badge.err { background: var(--err-soft); color: var(--err); border: 1px solid var(--err-bd); }
+  .sidebar-foot {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    background: #f4f6fa;
+  }
+  .engine-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .engine-row { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--ink); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2); flex-shrink: 0; }
+  .status-dot.live { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
+  .status-dot.mock { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18); }
+  .engine-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .scrim {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    z-index: 35;
+  }
+  .scrim.show { display: block; }
+
+  /* ================= MAIN COLUMN ================= */
+  .main-col {
+    flex: 1;
+    margin-left: var(--sidebar-w);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  .topbar {
+    height: var(--topbar-h);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 25;
+  }
+  .menu-btn {
+    display: none;
+    width: 32px; height: 32px;
+    align-items: center; justify-content: center;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: var(--r-sm);
+    color: var(--ink-2);
+  }
+  .topbar-title { font-size: 14.5px; font-weight: 600; color: var(--ink); white-space: nowrap; letter-spacing: -0.01em; }
+  .topbar-search {
+    margin-left: 12px;
+    position: relative;
+    flex: 1;
+    max-width: 360px;
+    min-width: 140px;
+  }
+  .topbar-search svg {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--muted-2); pointer-events: none;
+  }
+  .topbar-search input {
+    width: 100%;
+    padding: 6px 34px 6px 32px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface-sub);
     font-size: 12.5px;
-    color: #cbd9e8;
+    color: var(--ink);
+    transition: background 0.12s, border-color 0.12s;
   }
-  .header-meta {
+  .topbar-search input:focus { background: #fff; border-color: var(--accent); }
+  .kbd {
+    position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+    font-size: 10.5px; font-weight: 600; color: var(--muted);
+    background: #fff; border: 1px solid var(--border);
+    border-radius: 4px; padding: 0 5px; line-height: 18px;
+    pointer-events: none;
+  }
+  .topbar-actions {
+    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
   }
-  .mode-pill, .user-pill {
-    font-size: 12px;
-    font-weight: 600;
-    padding: 5px 10px;
+  .icon-btn {
+    position: relative;
+    width: 32px; height: 32px;
+    display: grid; place-items: center;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: var(--r-sm);
+    color: var(--ink-2);
+  }
+  .icon-btn:hover { background: var(--slate-soft); color: var(--ink); }
+  .notif-count {
+    position: absolute; top: 2px; right: 2px;
+    min-width: 15px; height: 15px;
+    padding: 0 4px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--err);
+    color: #fff;
+    font-size: 9.5px; font-weight: 700;
+    display: grid; place-items: center;
+    border: 1.5px solid #fff;
   }
-  .mode-pill.mock {
-    background: #fef3c7;
-    color: #78350f;
-    border-color: #f59e0b;
+  .mode-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11.5px; font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface-sub);
+    color: var(--ink-2);
+    white-space: nowrap;
   }
-  .mode-pill.live {
-    background: #d1fae5;
-    color: #065f46;
-    border-color: #34d399;
+  .mode-chip.live { background: var(--ok-soft); border-color: var(--ok-bd); color: var(--ok); }
+  .mode-chip.mock { background: var(--warn-soft); border-color: var(--warn-bd); color: var(--warn); }
+  .user-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 3px 9px 3px 3px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 12px; font-weight: 600; color: var(--ink-2);
   }
-  main {
-    max-width: 1480px;
+  .avatar {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+    font-size: 10.5px; font-weight: 700;
+    display: grid; place-items: center;
+    text-transform: uppercase;
+  }
+
+  /* ================= CONTENT AREA ================= */
+  .content {
+    flex: 1;
+    padding: 24px;
+    max-width: 1460px;
+    width: 100%;
     margin: 0 auto;
-    padding: 20px 24px 48px;
     display: flex;
     flex-direction: column;
     gap: 18px;
   }
-  /* Banner */
-  .banner {
-    padding: 10px 14px;
-    border-radius: 8px;
-    font-size: 13px;
+  .page-head {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    border: 1px solid var(--warn-bd);
-    background: var(--warn-bg);
-    color: var(--warn);
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  .banner.hidden { display: none; }
-  /* Toast / Status */
-  #msg {
-    min-height: 20px;
-    font-size: 13px;
-    font-weight: 500;
-    padding: 0;
-    border-radius: 8px;
-    transition: all 0.15s ease;
+  .page-head h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
   }
-  #msg.info { padding: 9px 14px; background: #e8f1fb; border: 1px solid #b3d0f0; color: var(--navy); }
-  #msg.ok { padding: 9px 14px; background: var(--ok-bg); border: 1px solid var(--ok-bd); color: var(--ok); }
-  #msg.err { padding: 9px 14px; background: var(--err-bg); border: 1px solid var(--err-bd); color: var(--err); }
-  /* Cards */
+  .page-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+  .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* ================= BUTTONS ================= */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 12px;
+    border-radius: var(--r-sm);
+    font-size: 12.5px; font-weight: 600;
+    border: 1px solid transparent;
+    transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--brand); color: #fff; box-shadow: var(--shadow-xs); }
+  .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+  .btn-secondary { background: #fff; color: var(--ink-2); border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+  .btn-secondary:hover:not(:disabled) { background: var(--surface-sub); color: var(--ink); }
+  .btn-approve { background: var(--ok); color: #fff; box-shadow: var(--shadow-xs); }
+  .btn-approve:hover:not(:disabled) { background: #065f46; }
+  .btn-reject { background: #fff; color: var(--err); border-color: var(--err-bd); }
+  .btn-reject:hover:not(:disabled) { background: var(--err-soft); }
+  .btn-ghost { background: transparent; color: var(--ink-2); padding: 6px 8px; }
+  .btn-ghost:hover:not(:disabled) { background: var(--slate-soft); color: var(--ink); }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+  /* ================= SURFACES & BANNERS ================= */
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-xs);
   }
-  /* Upload dropzone */
-  .upload-card {
-    padding: 18px 20px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .dropzone {
-    flex: 1 1 380px;
-    border: 2px dashed #b9c9da;
-    border-radius: 8px;
+  .card-head {
     padding: 14px 18px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    cursor: pointer;
-    background: #f9fbfd;
-    transition: border-color 0.15s, background 0.15s;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
-  .dropzone:hover, .dropzone.drag {
-    border-color: var(--brand);
-    background: #eef5fc;
+  .card-head h2 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .card-head p { margin: 1px 0 0; font-size: 12px; color: var(--muted); }
+  .card-body { padding: 16px 18px; }
+  .banner {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--r-md);
+    font-size: 12.5px;
+    border: 1px solid var(--warn-bd);
+    background: var(--warn-soft);
+    color: var(--warn);
   }
-  .dropzone input[type="file"] { display: none; }
-  .dropzone strong { display: block; font-size: 14px; color: var(--navy); }
-  .dropzone span { font-size: 12.5px; color: var(--muted); }
-  .upload-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  /* Buttons */
-  button {
-    font: inherit;
-    font-weight: 600;
-    border-radius: 7px;
-    padding: 8px 14px;
-    border: 1px solid transparent;
-    cursor: pointer;
-    transition: background 0.15s, opacity 0.15s, border-color 0.15s;
-  }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-primary { background: var(--brand); color: #fff; }
-  .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
-  .btn-secondary { background: #fff; color: var(--navy); border-color: var(--border); }
-  .btn-secondary:hover:not(:disabled) { background: var(--slate-bg); }
-  .btn-approve { background: var(--ok); color: #fff; }
-  .btn-approve:hover:not(:disabled) { background: #0a633f; }
-  .btn-reject { background: #fff; color: var(--err); border-color: var(--err-bd); }
-  .btn-reject:hover:not(:disabled) { background: var(--err-bg); }
-  .btn-sm { padding: 4px 9px; font-size: 12px; }
-  /* KPI Grid */
+  .banner.info { border-color: var(--accent-bd); background: var(--accent-soft); color: #1e40af; }
+  .hidden { display: none !important; }
+
+  /* ================= KPI GRID ================= */
   .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
     gap: 12px;
   }
   .kpi {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-top: 3px solid var(--brand);
-    border-radius: var(--radius);
-    padding: 12px 14px;
+    border-radius: var(--r-md);
+    padding: 14px 16px;
     text-align: left;
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow-xs);
+    display: flex; flex-direction: column; gap: 6px;
+    transition: border-color 0.12s, box-shadow 0.12s;
   }
-  .kpi:hover { background: #f8fbff; }
-  .kpi.active { outline: 2px solid var(--brand); }
-  .kpi.k-warn { border-top-color: #d97706; }
-  .kpi.k-ok { border-top-color: var(--ok); }
-  .kpi.k-err { border-top-color: var(--err); }
-  .kpi.k-slate { border-top-color: #64748b; }
-  .kpi span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
-  .kpi b { display: block; font-size: 24px; color: var(--navy); margin-top: 2px; font-variant-numeric: tabular-nums; }
-  /* Queue */
-  .queue-head {
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+  .kpi:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .kpi-val { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+  .kpi-icon {
+    width: 26px; height: 26px; border-radius: 6px;
+    display: grid; place-items: center;
+    background: var(--slate-soft); color: var(--ink-2);
   }
-  .queue-head h2 { margin: 0; font-size: 15px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  input, select, textarea {
-    font: inherit;
-    padding: 7px 10px;
-    border: 1px solid #cbd5e1;
+  .kpi-icon.ok { background: var(--ok-soft); color: var(--ok); }
+  .kpi-icon.warn { background: var(--warn-soft); color: var(--warn); }
+  .kpi-icon.err { background: var(--err-soft); color: var(--err); }
+  .kpi-icon.brand { background: var(--accent-soft); color: var(--accent); }
+
+  /* ================= OVERVIEW GRID ================= */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) { .overview-grid { grid-template-columns: 1fr; } }
+  .dist-bars { display: flex; flex-direction: column; gap: 11px; }
+  .dist-row { display: flex; flex-direction: column; gap: 5px; }
+  .dist-meta { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-2); }
+  .dist-track { height: 7px; border-radius: 999px; background: var(--slate-soft); overflow: hidden; }
+  .dist-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+  .dist-fill.ok { background: #10b981; }
+  .dist-fill.warn { background: #f59e0b; }
+  .dist-fill.err { background: #ef4444; }
+  .dist-fill.brand { background: var(--brand); }
+  .dist-fill.slate { background: #94a3b8; }
+
+  .value-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+  .value-pill {
+    font-size: 12px; font-weight: 600;
+    padding: 3px 8px;
     border-radius: 6px;
-    background: #fff;
-    color: var(--text);
+    background: var(--surface-sub);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
   }
-  input:focus, select:focus, textarea:focus {
-    outline: 2px solid rgba(29, 95, 167, 0.25);
-    border-color: var(--brand);
-  }
-  input:disabled, textarea:disabled { background: #f1f5f9; color: #475569; }
-  .table-wrap { overflow-x: auto; }
-  table.queue-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13.5px;
-  }
-  table.queue-table th {
-    text-align: left;
-    padding: 10px 14px;
-    font-size: 11.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    background: #f8fafc;
-    border-bottom: 1px solid var(--border);
-  }
-  table.queue-table td {
-    padding: 11px 14px;
-    border-bottom: 1px solid #edf2f7;
-    vertical-align: middle;
-  }
-  table.queue-table tr.row { cursor: pointer; }
-  table.queue-table tr.row:hover { background: #f2f7fc; }
-  table.queue-table tr.row.selected { background: #e8f1fb; }
-  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .empty { padding: 28px; text-align: center; color: var(--muted); }
-  /* Status Pills */
+
+  /* ================= STATUS PILLS ================= */
   .pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 9px;
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2.5px 8px;
     border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    font-size: 11.5px; font-weight: 600;
+    border: 1px solid transparent;
     white-space: nowrap;
   }
-  .pill.READY_FOR_APPROVAL { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-bd); }
-  .pill.NEEDS_REVIEW { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); }
-  .pill.DUPLICATE_FLAGGED, .pill.PROCESSING_FAILED { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-bd); }
-  .pill.APPROVED { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-  .pill.REJECTED { background: var(--slate-bg); color: #475569; border: 1px solid #cbd5e1; }
-  .pill.tag-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); margin-left: 4px; }
-  .pill.tag-err { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-bd); margin-left: 4px; }
-  /* Workbench */
-  #work { display: none; }
-  #work.open { display: grid; grid-template-columns: minmax(340px, 46%) minmax(380px, 54%); gap: 18px; align-items: start; }
-  @media (max-width: 1024px) { #work.open { grid-template-columns: 1fr; } }
-  .pane-head {
-    padding: 13px 16px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .pane-head h2 { margin: 0; font-size: 16px; }
-  .preview-pane { position: sticky; top: 14px; overflow: hidden; }
-  .preview-body { background: #e6ecf2; padding: 12px; min-height: 520px; display: flex; justify-content: center; align-items: flex-start; }
-  .preview-body iframe { width: 100%; height: 76vh; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
-  .preview-body img { max-width: 100%; max-height: 76vh; border: 1px solid var(--border); border-radius: 6px; background: #fff; box-shadow: var(--shadow); }
-  .review-body { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-  .alert {
-    padding: 10px 12px;
-    border-radius: 8px;
-    font-size: 13px;
+  .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.READY_FOR_APPROVAL { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-bd); }
+  .pill.NEEDS_REVIEW { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-bd); }
+  .pill.DUPLICATE_FLAGGED, .pill.PROCESSING_FAILED { background: var(--err-soft); color: var(--err); border-color: var(--err-bd); }
+  .pill.APPROVED { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+  .pill.REJECTED { background: var(--slate-soft); color: #475569; border-color: var(--border); }
+  .tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
     border: 1px solid;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
+    white-space: nowrap;
   }
-  .alert.HIGH { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
-  .alert.MEDIUM { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
-  .alert-stack { display: flex; flex-direction: column; gap: 8px; }
-  .alert a, .alert button.link-btn { color: inherit; font-weight: 700; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
-  /* Form Sections */
-  .section {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 13px 14px;
-    background: #fcfdff;
+  .tag.err { background: var(--err-soft); color: var(--err); border-color: var(--err-bd); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-bd); }
+  .tag.info { background: var(--accent-soft); color: #1d4ed8; border-color: var(--accent-bd); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-bd); }
+  .tag.slate { background: var(--slate-soft); color: var(--muted); border-color: var(--border); }
+  .tag-stack { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  /* ================= DATA TABLE ================= */
+  .toolbar {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: var(--surface);
   }
-  .section h3 {
-    margin: 0 0 11px;
+  .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .field-ctl {
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    background: #fff;
     font-size: 12.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    color: var(--ink);
+  }
+  .table-wrap { overflow-x: auto; }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data-table th {
+    text-align: left;
+    padding: 9px 14px;
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.045em;
+    color: var(--muted);
+    background: var(--surface-sub);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  table.data-table th.sortable { cursor: pointer; user-select: none; }
+  table.data-table th.sortable:hover { color: var(--ink); }
+  table.data-table th.num, table.data-table td.num { text-align: right; }
+  table.data-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid #eef2f6;
+    vertical-align: middle;
+  }
+  table.data-table tr.clickable { cursor: pointer; transition: background 0.1s; }
+  table.data-table tr.clickable:hover { background: #f8fbff; }
+  table.data-table tr.selected { background: var(--accent-soft); }
+  table.data-table tr:last-child td { border-bottom: 0; }
+  .cell-main { font-weight: 600; color: var(--ink); }
+  .cell-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+
+  /* ================= SKELETON & EMPTY STATES ================= */
+  .skeleton {
+    height: 12px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #eef2f6 25%, #e2e8f0 50%, #eef2f6 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.25s infinite;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
     color: var(--muted);
   }
-  .field-grid {
+  .empty-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: var(--slate-soft); color: var(--muted);
+    display: grid; place-items: center;
+  }
+  .empty-state h3 { margin: 2px 0 0; font-size: 14px; color: var(--ink); }
+  .empty-state p { margin: 0; font-size: 12.5px; max-width: 380px; }
+
+  /* ================= SPLIT-SCREEN WORKBENCH ================= */
+  .detail-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .detail-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .detail-title h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .split {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 12px;
+    grid-template-columns: minmax(340px, 46%) minmax(400px, 54%);
+    gap: 16px;
+    align-items: start;
   }
-  @media (max-width: 600px) { .field-grid { grid-template-columns: 1fr; } }
-  .field label {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
+  @media (max-width: 1120px) { .split { grid-template-columns: 1fr; } }
+  .preview-card { position: sticky; top: calc(var(--topbar-h) + 16px); overflow: hidden; }
+  .preview-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .preview-canvas {
+    background: #eaeef4;
+    padding: 14px;
+    height: calc(100vh - 205px);
+    min-height: 460px;
+    overflow: auto;
+    display: flex; justify-content: center; align-items: flex-start;
+  }
+  .preview-canvas iframe {
+    width: 100%; height: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+  }
+  .preview-canvas img {
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: var(--shadow-sm);
+    transform-origin: top center;
+    transition: width 0.15s ease;
+  }
+  .review-stack { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* ================= VALIDATION GUIDANCE CARDS ================= */
+  .warn-card {
+    border: 1px solid var(--err-bd);
+    background: var(--err-soft);
+    border-radius: var(--r-md);
+    padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .warn-card.MEDIUM { border-color: var(--warn-bd); background: var(--warn-soft); }
+  .warn-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .warn-title { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--err); }
+  .warn-card.MEDIUM .warn-title { color: var(--warn); }
+  .warn-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     font-size: 12px;
-    font-weight: 600;
-    color: #334e68;
-    margin-bottom: 4px;
-    flex-wrap: wrap;
+    color: var(--ink-2);
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    padding-top: 7px;
   }
-  .field input { width: 100%; }
-  .field.unsure input { border-color: #d97706; background: #fffdf5; }
-  .field-hint { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
-  .field-hint.edited { background: #e8f1fb; color: var(--brand); }
-  .field-hint.unsure { background: var(--warn-bg); color: var(--warn); }
-  /* Line items */
+  @media (max-width: 720px) { .warn-grid { grid-template-columns: 1fr; } }
+  .warn-grid strong { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 1px; }
+
+  /* ================= FORM SECTIONS ================= */
+  .form-box {
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 13px 14px;
+    background: #fff;
+  }
+  .form-box-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 11px;
+  }
+  .form-box-head h3 {
+    margin: 0;
+    font-size: 11.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  @media (max-width: 640px) { .field-grid { grid-template-columns: 1fr; } }
+  .field label {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+    margin-bottom: 4px;
+  }
+  .field input {
+    width: 100%;
+    padding: 6.5px 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    font-size: 13px; color: var(--ink);
+    background: #fff;
+  }
+  .field input:disabled { background: var(--surface-sub); color: var(--muted); }
+  .field.unsure input { border-color: #f59e0b; background: #fffdf4; }
+  .field.edited input { border-color: #60a5fa; background: #f8fbff; }
+  .orig-caption { font-size: 11px; color: #1d4ed8; margin-top: 2px; }
+
   .items-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .items-table th {
-    text-align: left;
-    font-size: 11px;
-    text-transform: uppercase;
-    color: var(--muted);
-    padding: 6px 5px;
-    border-bottom: 1px solid var(--border);
+    text-align: left; padding: 6px 4px;
+    font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--muted); border-bottom: 1px solid var(--border);
   }
-  .items-table td { padding: 5px 4px; }
-  .items-table input { width: 100%; padding: 5px 6px; font-size: 12.5px; }
-  .col-desc { min-width: 150px; }
-  .col-sm { width: 72px; }
-  .col-md { width: 92px; }
+  .items-table td { padding: 4px 3px; }
+  .items-table input {
+    width: 100%; padding: 5px 6px;
+    border: 1px solid var(--border-strong); border-radius: 5px;
+    font-size: 12.5px; font-variant-numeric: tabular-nums;
+  }
+  .items-table input:disabled { background: var(--surface-sub); color: var(--muted); }
+
   .save-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-top: 4px;
-  }
-  .dirty-chip { font-size: 12px; font-weight: 600; color: var(--warn); background: var(--warn-bg); border: 1px solid var(--warn-bd); padding: 4px 10px; border-radius: 999px; }
-  /* Decision card */
-  .decision-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px;
+    border-radius: var(--r-md);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--surface-sub);
+  }
+  .save-bar.dirty { border-color: var(--warn-bd); background: var(--warn-soft); }
+
+  /* ================= DECISION CARD ================= */
+  .decision-box {
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
     padding: 14px;
-    background: #f8fafc;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    background: var(--surface-sub);
+    display: flex; flex-direction: column; gap: 11px;
   }
-  .decision-card h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--navy); }
-  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
-  .check-pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid; }
-  .check-pill.pass { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
-  .check-pill.fail { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
-  .check-pill.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
-  .confirm-row { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .confirm-row input { margin-top: 3px; width: auto; }
-  .decision-card textarea { width: 100%; min-height: 68px; resize: vertical; }
-  .decision-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .decision-note { font-size: 12px; color: var(--muted); margin: 0; }
-  /* Audit Timeline */
-  .timeline { display: flex; flex-direction: column; gap: 8px; }
-  .event {
-    border-left: 3px solid var(--brand);
-    padding: 6px 10px;
+  .decision-box h3 { margin: 0; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.045em; color: var(--ink); }
+  .check-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .confirm-label {
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: 12.5px; font-weight: 600; color: var(--ink);
+    cursor: pointer;
+  }
+  .confirm-label input { margin-top: 2px; }
+  .decision-box textarea {
+    width: 100%; min-height: 68px; resize: vertical;
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+    font-size: 12.5px; background: #fff;
+  }
+  .decision-note { margin: 0; font-size: 12px; color: var(--muted); }
+
+  /* ================= TIMELINE ================= */
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+  .tl-item { display: flex; gap: 11px; padding: 9px 0; border-bottom: 1px solid #eef2f6; }
+  .tl-item:last-child { border-bottom: 0; padding-bottom: 0; }
+  .tl-dot {
+    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: var(--slate-soft); color: var(--ink-2); margin-top: 1px;
+  }
+  .tl-dot.APPROVED { background: var(--ok-soft); color: var(--ok); }
+  .tl-dot.REJECTED { background: var(--err-soft); color: var(--err); }
+  .tl-dot.CORRECT { background: var(--warn-soft); color: var(--warn); }
+  .tl-dot.UPLOAD { background: var(--accent-soft); color: var(--accent); }
+  .tl-body { flex: 1; min-width: 0; font-size: 12.5px; }
+  .tl-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .tl-action { font-weight: 600; color: var(--ink); }
+  .tl-time { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tl-desc { color: var(--ink-2); margin-top: 2px; }
+
+  /* ================= MODALS & POPOVERS ================= */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(2px);
+    display: grid; place-items: center;
+    padding: 16px;
+  }
+  .modal {
+    width: 100%; max-width: 520px;
     background: #fff;
-    border-radius: 0 6px 6px 0;
-    border-top: 1px solid #edf2f7;
-    border-right: 1px solid #edf2f7;
-    border-bottom: 1px solid #edf2f7;
-    font-size: 12.5px;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
   }
-  .event.APPROVED { border-left-color: var(--ok); }
-  .event.REJECTED { border-left-color: var(--err); }
-  .event.CORRECT { border-left-color: #d97706; }
-  .event-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 600; color: var(--navy); }
-  .event-time { font-weight: 400; color: var(--muted); font-size: 11.5px; }
-  .event-detail { margin-top: 3px; color: #334e68; }
+  .modal-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-foot {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-sub);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+  .dropzone {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--r-md);
+    padding: 26px 18px;
+    text-align: center;
+    background: var(--surface-sub);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
+  .dropzone input { display: none; }
+  .dropzone strong { font-size: 13.5px; color: var(--ink); }
+  .dropzone span { font-size: 12px; color: var(--muted); }
+  .proc-steps { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--surface-sub); border: 1px solid var(--border); border-radius: var(--r-md); }
+  .proc-step { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--muted); }
+  .proc-step.active { color: var(--ink); font-weight: 600; }
+  .proc-step.done { color: var(--ok); }
+  .spin {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid #cbd5e1; border-top-color: var(--accent);
+    animation: spin 0.7s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .popover {
+    position: fixed; top: calc(var(--topbar-h) + 6px); right: 20px;
+    width: 340px; max-width: calc(100vw - 24px);
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-md);
+    z-index: 55;
+    overflow: hidden;
+  }
+  .popover-list { max-height: 360px; overflow-y: auto; }
+  .popover-item {
+    width: 100%; text-align: left;
+    border: 0; border-bottom: 1px solid #eef2f6;
+    background: #fff;
+    padding: 10px 14px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .popover-item:hover { background: var(--surface-sub); }
+  .popover-item:last-child { border-bottom: 0; }
+
+  /* ================= DUPLICATE PAIR CARDS ================= */
+  .dup-grid { display: grid; gap: 12px; }
+  .dup-card {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--err);
+    border-radius: var(--r-md);
+    background: #fff;
+    padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .dup-card.POTENTIAL { border-left-color: #f59e0b; }
+
+  /* ================= SETTINGS GRID ================= */
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .kv-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eef2f6; font-size: 12.5px; }
+  .kv-row:last-child { border-bottom: 0; }
+  .kv-row span { color: var(--muted); }
+  .kv-row strong { color: var(--ink); text-align: right; }
+
+  /* ================= TOASTS ================= */
+  #toasts {
+    position: fixed;
+    bottom: 20px; right: 20px;
+    z-index: 80;
+    display: flex; flex-direction: column; gap: 8px;
+    max-width: min(380px, calc(100vw - 32px));
+  }
+  .toast {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-left: 3.5px solid var(--brand);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-md);
+    padding: 11px 14px;
+    display: flex; align-items: flex-start; gap: 10px;
+    font-size: 12.5px; color: var(--ink);
+    animation: slideIn 0.18s ease-out;
+  }
+  .toast.ok { border-left-color: var(--ok); }
+  .toast.err { border-left-color: var(--err); }
+  .toast.warn { border-left-color: #f59e0b; }
+  .toast button { border: 0; background: transparent; color: var(--muted); padding: 0; margin-left: auto; line-height: 1; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ================= RESPONSIVE ================= */
+  @media (max-width: 900px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); box-shadow: var(--shadow-md); }
+    .main-col { margin-left: 0; }
+    .menu-btn { display: inline-flex; }
+    .mode-chip .mode-label-full { display: none; }
+    .topbar { padding: 0 14px; }
+    .content { padding: 16px 14px 40px; }
+    .topbar-search { max-width: none; margin-left: 0; }
+  }
+  @media (max-width: 560px) {
+    .user-chip .user-name { display: none; }
+    .topbar-title { display: none; }
+    .kbd { display: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="header-inner">
-    <div class="brand">
-      <div class="brand-icon" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<div class="shell">
+  <div id="scrim" class="scrim"></div>
+
+  <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+    <div class="sidebar-brand">
+      <div class="logo-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/>
-          <polyline points="9 15 11 17 15 13"/>
+          <path d="M14 2v6h6"/>
+          <path d="m9 15 2 2 4-4"/>
         </svg>
       </div>
       <div>
-        <h1>SmartDocs Invoice Checker</h1>
-        <p>City Council Accounts Payable &middot; AI reads &middot; Python validates &middot; Clerk decides &middot; No payments executed</p>
+        <div class="brand-name">SmartDocs</div>
+        <div class="brand-sub">Council Accounts Payable</div>
       </div>
     </div>
-    <div class="header-meta">
-      <span id="modePill" class="mode-pill">Checking mode&hellip;</span>
-      <span id="userPill" class="user-pill">Clerk</span>
+
+    <nav class="nav-scroll" id="nav"></nav>
+
+    <div class="sidebar-foot">
+      <div class="engine-card">
+        <div class="engine-row">
+          <span id="sideDot" class="status-dot"></span>
+          <span id="sideEngine">Connecting&hellip;</span>
+        </div>
+        <div id="sideModel" class="engine-sub">Checking AI engine</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button id="menuBtn" class="menu-btn" type="button" aria-label="Toggle menu"></button>
+      <span id="crumb" class="topbar-title">Overview</span>
+      <div class="topbar-search">
+        <span id="searchIconHost"></span>
+        <input id="globalSearch" type="search" placeholder="Search vendor, invoice #, PO, file…" aria-label="Global search">
+        <span class="kbd">/</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="modeChip" class="mode-chip">
+          <span id="modeDot" class="status-dot"></span>
+          <span class="mode-label-full" id="modeText">Checking…</span>
+        </span>
+        <button id="notifBtn" class="icon-btn" type="button" title="Alerts needing attention" aria-label="Notifications"></button>
+        <button id="helpBtn" class="icon-btn" type="button" title="Help & shortcuts" aria-label="Help"></button>
+        <button id="topUploadBtn" class="btn btn-primary btn-sm" type="button"></button>
+        <span class="user-chip" title="Signed-in clerk">
+          <span id="avatarEl" class="avatar">C</span>
+          <span id="userNameEl" class="user-name">clerk</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="content">
+      <div id="mockBanner" class="banner hidden" role="note">
+        <strong>Mock AI Mode is active.</strong>
+        <span>Uploaded invoices return placeholder data for local testing only &mdash; not real Gemini AI extraction.</span>
+      </div>
+      <div id="view"></div>
+    </main>
+  </div>
+</div>
+
+<!-- Notifications Popover -->
+<div id="notifPopover" class="popover hidden" role="dialog" aria-label="Actionable alerts">
+  <div class="card-head">
+    <h2>Needs Attention</h2>
+    <button id="notifCloseBtn" class="btn btn-ghost btn-sm" type="button">Close</button>
+  </div>
+  <div id="notifList" class="popover-list"></div>
+</div>
+
+<!-- Upload Modal -->
+<div id="uploadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="uploadModalTitle">Upload Supplier Invoice</h2>
+      <button id="uploadCloseBtn" class="icon-btn" type="button" aria-label="Close upload dialog"></button>
+    </div>
+    <div class="modal-body">
+      <label id="dropzone" class="dropzone">
+        <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg">
+        <span id="dropIconHost"></span>
+        <strong id="dropTitle">Drop a PDF, PNG, or JPG here — or click to browse</strong>
+        <span>Max 10 MB &middot; Verified by magic bytes &middot; Never auto-approved or paid</span>
+      </label>
+      <div id="uploadFileInfo" class="hidden" style="font-size:12.5px;color:#334155;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#f8fafc"></div>
+      <div id="procPanel" class="proc-steps hidden" aria-live="polite"></div>
+      <div id="uploadErr" class="banner hidden" style="border-color:var(--err-bd);background:var(--err-soft);color:var(--err)"></div>
+    </div>
+    <div class="modal-foot">
+      <button id="uploadCancelBtn" class="btn btn-secondary" type="button">Cancel</button>
+      <button id="uploadSubmitBtn" class="btn btn-primary" type="button">Upload &amp; Process</button>
     </div>
   </div>
-</header>
+</div>
 
-<main>
-  <div id="mockBanner" class="banner hidden" role="note">
-    <strong>Mock AI Mode is active.</strong> Uploaded invoices return placeholder data for local testing only &mdash; not real Gemini AI extraction. Set <code>MOCK_AI=0</code> and add <code>GEMINI_API_KEY</code> in <code>.env</code> for live reading.
-  </div>
-
-  <div id="msg" role="status" aria-live="polite"></div>
-
-  <section class="card upload-card" aria-label="Upload invoice">
-    <label class="dropzone" id="dropzone">
-      <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1d5fa7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-        <polyline points="17 8 12 3 7 8"/>
-        <line x1="12" y1="3" x2="12" y2="15"/>
-      </svg>
+<!-- Help Modal -->
+<div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="helpModalTitle">How SmartDocs Invoice Checker Works</h2>
+      <button id="helpCloseBtn" class="icon-btn" type="button" aria-label="Close help"></button>
+    </div>
+    <div class="modal-body" style="font-size:13px;color:var(--ink-2)">
       <div>
-        <strong id="dropTitle">Drop an invoice PDF, PNG, or JPG here &mdash; or click to browse</strong>
-        <span>Max 10 MB &middot; File content is checked by magic bytes &middot; Never auto-approved</span>
+        <strong style="color:var(--ink)">Core safety principle:</strong>
+        <p style="margin:4px 0 0">AI reads the invoice. Python validates the arithmetic and detects duplicates. The human clerk decides. This tool never auto-approves an invoice and never executes payments.</p>
       </div>
-    </label>
-    <div class="upload-actions">
-      <button id="uploadBtn" class="btn-primary" type="button">Upload &amp; Extract</button>
-    </div>
-  </section>
-
-  <section id="counts" class="kpi-grid" aria-label="Invoice summary counts"></section>
-
-  <section class="card" aria-label="Invoice queue">
-    <div class="queue-head">
-      <h2>Invoice Queue</h2>
-      <div class="filters">
-        <input id="searchInput" type="search" placeholder="Search vendor, invoice #, filename&hellip;" aria-label="Search invoices">
-        <select id="statusFilter" aria-label="Filter by status">
-          <option value="">All statuses</option>
-          <option value="NEEDS_REVIEW">Needs review</option>
-          <option value="READY_FOR_APPROVAL">Ready for approval</option>
-          <option value="DUPLICATE_FLAGGED">Duplicate flagged</option>
-          <option value="APPROVED">Approved</option>
-          <option value="REJECTED">Rejected</option>
-          <option value="PROCESSING_FAILED">Processing failed</option>
-        </select>
-        <button id="refreshBtn" class="btn-secondary btn-sm" type="button">Refresh</button>
+      <div>
+        <strong style="color:var(--ink)">Status meanings:</strong>
+        <ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+          <li><strong>Ready for approval:</strong> Math and required fields passed, no duplicates or unsure fields. Still requires clerk sign-off.</li>
+          <li><strong>Needs review:</strong> Missing required field, math mismatch, invalid date, or AI uncertainty. Fix or explain before approving.</li>
+          <li><strong>Duplicate flagged:</strong> Exact duplicates are strictly blocked; potential duplicates require a written clerk note.</li>
+          <li><strong>Processing failed:</strong> AI could not read the file. Enter values manually or reject with a reason.</li>
+        </ul>
+      </div>
+      <div>
+        <strong style="color:var(--ink)">Keyboard shortcuts:</strong>
+        <div class="kv-row"><span>Focus global search</span><strong><code>/</code></strong></div>
+        <div class="kv-row"><span>Open upload dialog</span><strong><code>U</code></strong></div>
+        <div class="kv-row"><span>Close dialog / back to queue</span><strong><code>Esc</code></strong></div>
       </div>
     </div>
-    <div class="table-wrap">
-      <table class="queue-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Vendor / File</th>
-            <th>Invoice #</th>
-            <th>Date</th>
-            <th class="num">Total</th>
-            <th>Flags</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="list"></tbody>
-      </table>
+    <div class="modal-foot">
+      <button id="helpOkBtn" class="btn btn-primary" type="button">Got it</button>
     </div>
-  </section>
+  </div>
+</div>
 
-  <section id="work" aria-label="Invoice review workbench"></section>
-</main>
+<div id="toasts" aria-live="polite"></div>
 
 <script>
+/* ================= ICONS (inline SVG, zero CDN) ================= */
+const ICONS = {
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  building: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  menu: '<line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  zoomIn: '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',
+  zoomOut: '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',
+};
+
+function icon(name, size = 16) {
+  const wrap = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  wrap.setAttribute("width", String(size));
+  wrap.setAttribute("height", String(size));
+  wrap.setAttribute("viewBox", "0 0 24 24");
+  wrap.setAttribute("fill", "none");
+  wrap.setAttribute("stroke", "currentColor");
+  wrap.setAttribute("stroke-width", "1.85");
+  wrap.setAttribute("stroke-linecap", "round");
+  wrap.setAttribute("stroke-linejoin", "round");
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = ICONS[name] || ""; // static internal SVG path literals only
+  return wrap;
+}
+
+/* ================= CONSTANTS & STATE ================= */
 const FIELD_GROUPS = [
   { title: "Vendor Details", keys: ["vendor_name", "vendor_address", "vendor_email", "vendor_tax_id"] },
   { title: "Invoice Details", keys: ["invoice_number", "invoice_date", "due_date", "po_number"] },
@@ -511,36 +1019,40 @@ const FIELD_GROUPS = [
 ];
 const ALL_FIELDS = FIELD_GROUPS.flatMap(g => g.keys);
 const ITEM_COLS = [
-  { key: "description", label: "Description", cls: "col-desc" },
-  { key: "quantity", label: "Qty", cls: "col-sm" },
-  { key: "unit_price", label: "Unit Price", cls: "col-md" },
-  { key: "tax_rate", label: "Tax %", cls: "col-sm" },
-  { key: "tax_amount", label: "Tax Amt", cls: "col-sm" },
-  { key: "line_total", label: "Line Total", cls: "col-md" },
+  { key: "description", label: "Description", width: "34%" },
+  { key: "quantity", label: "Qty", width: "10%" },
+  { key: "unit_price", label: "Unit Price", width: "16%" },
+  { key: "tax_rate", label: "Tax %", width: "11%" },
+  { key: "tax_amount", label: "Tax Amt", width: "12%" },
+  { key: "line_total", label: "Line Total", width: "17%" },
 ];
 const STATUS_LABELS = {
   READY_FOR_APPROVAL: "Ready for approval",
   NEEDS_REVIEW: "Needs review",
   DUPLICATE_FLAGGED: "Duplicate flagged",
+  PROCESSING_FAILED: "Processing failed",
   APPROVED: "Approved",
   REJECTED: "Rejected",
-  PROCESSING_FAILED: "Processing failed",
 };
 
-const msgEl = document.getElementById("msg");
-const fileInput = document.getElementById("fileInput");
-const dropzone = document.getElementById("dropzone");
-const dropTitle = document.getElementById("dropTitle");
-const uploadBtn = document.getElementById("uploadBtn");
-const countsEl = document.getElementById("counts");
-const listEl = document.getElementById("list");
-const workEl = document.getElementById("work");
-const searchInput = document.getElementById("searchInput");
-const statusFilter = document.getElementById("statusFilter");
+const state = {
+  route: "overview",       // overview | inbox | review | duplicates | vendors | history | settings | detail
+  prevRoute: "inbox",
+  selectedId: null,
+  meta: null,
+  invoices: [],
+  loading: true,
+  loadError: null,
+  search: "",
+  statusFilter: "",
+  vendorFilter: "",
+  historyActionFilter: "",
+  sortKey: "id",
+  sortDir: "desc",
+  imgZoom: 100,
+};
 
-let allInvoices = [];
-let selectedId = null;
-
+/* ================= DOM HELPERS (XSS-safe) ================= */
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -555,19 +1067,37 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function setMsg(text, kind = "info") {
-  msgEl.textContent = text || "";
-  msgEl.className = text ? kind : "";
+function labelize(k) {
+  return String(k || "").replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 
-function labelize(key) {
-  return key.replaceAll("_", " ").replace(/\b\w/g, ch => ch.toUpperCase());
+function norm(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function parseMoney(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const cleaned = String(v).trim().replace(/^(?:-?\s*)?(?:[₹$£€]|USD|GBP|EUR|INR)?\s*/i, "").replace(/,/g, "");
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+function fmtMoney(v, currency) {
+  if (v === null || v === undefined || v === "") return "—";
+  const prefix = currency ? `${currency} ` : "";
+  return `${prefix}${v}`;
+}
+
+function fmtSum(num, currency) {
+  const formatted = num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return currency === "Unspecified" ? formatted : `${currency} ${formatted}`;
 }
 
 function fmtTime(raw) {
   if (!raw) return "";
-  const d = new Date(raw.replace(" ", "T"));
-  return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleString();
+  const d = new Date(String(raw).replace(" ", "T"));
+  if (Number.isNaN(d.getTime())) return String(raw);
+  return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 function diffKeys(before, after) {
@@ -575,13 +1105,27 @@ function diffKeys(before, after) {
   return ALL_FIELDS.filter(k => String(before[k] ?? "") !== String(after[k] ?? ""));
 }
 
+function statusPill(status) {
+  return el("span", { className: `pill ${status}` }, el("span", { className: "pill-dot" }), STATUS_LABELS[status] || status);
+}
+
+function toast(text, kind = "info") {
+  const iconName = kind === "ok" ? "checkCircle" : kind === "err" || kind === "warn" ? "alert" : "file";
+  const t = el("div", { className: `toast ${kind}`, role: "status" },
+    icon(iconName, 16),
+    el("span", {}, text),
+    el("button", { type: "button", ariaLabel: "Dismiss", onClick: () => t.remove() }, icon("x", 14))
+  );
+  document.getElementById("toasts").append(t);
+  setTimeout(() => t.remove(), kind === "err" ? 6500 : 4000);
+}
+
 async function api(url, options) {
   const r = await fetch(url, options);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const errText = j.detail || `Request failed (${r.status})`;
-    setMsg(errText, "err");
-    throw new Error(errText);
+    const err = j.detail || `Request failed (${r.status})`;
+    throw new Error(err);
   }
   return j;
 }
@@ -592,222 +1136,861 @@ const sendJson = (url, method, body) => api(url, {
   body: JSON.stringify(body),
 });
 
-async function loadMeta() {
-  try {
-    const m = await api("/api/meta");
-    document.getElementById("userPill").textContent = `Clerk: ${m.user}`;
-    const pill = document.getElementById("modePill");
+/* ================= VALIDATION GUIDANCE ================= */
+function explainIssue(issue) {
+  const f = (issue.field || "").toLowerCase();
+  if (f === "extraction") {
+    return {
+      what: issue.message,
+      why: "No verified fields were extracted, so automated math and duplicate checks cannot protect against overpayment.",
+      check: "Re-upload a clearer file, enter values manually by reading the preview, or reject the invoice with a reason.",
+      req: "Blocking — Human action required",
+    };
+  }
+  if (f === "invoice_number") {
+    return {
+      what: issue.message,
+      why: "Without an invoice number, the system cannot reliably block duplicate payments from the same supplier.",
+      check: "Inspect the original invoice for a reference/invoice number. If genuinely missing, ask the supplier to reissue.",
+      req: "Blocking — Required before approval",
+    };
+  }
+  if (f === "total") {
+    return {
+      what: issue.message,
+      why: "Arithmetic mismatch signals either an OCR mistake, prompt-injection tampering, or an incorrect supplier invoice.",
+      check: "Compare printed line totals, subtotal, discount, tax, and grand total carefully. Never assume the AI is right.",
+      req: "Blocking — Fix or reject",
+    };
+  }
+  if (f === "subtotal" || f.startsWith("line ")) {
+    return {
+      what: issue.message,
+      why: "Line-item math does not reconcile with the subtotal, risking over-billing or missed credits.",
+      check: "Verify quantity, unit price, and line total for each row against the original scan.",
+      req: "Blocking — Fix before approval",
+    };
+  }
+  if (f.includes("date")) {
+    return {
+      what: issue.message,
+      why: "Incorrect dates distort payment terms, duplicate-date checks, and accounting period reporting.",
+      check: "Confirm invoice and due dates using YYYY-MM-DD format (watch DD/MM vs MM/DD ambiguity).",
+      req: issue.severity === "HIGH" ? "Blocking — Fix format" : "Review carefully",
+    };
+  }
+  if (f === "vendor_name") {
+    return {
+      what: issue.message,
+      why: "Cannot verify the supplier identity or run vendor + invoice number duplicate checks.",
+      check: "Enter the exact legal supplier name shown on the invoice header.",
+      req: "Blocking — Required before approval",
+    };
+  }
+  return {
+    what: issue.message,
+    why: "This check protects accounts payable records against missing or inconsistent data.",
+    check: "Compare against the original document and update the field if needed.",
+    req: issue.severity === "HIGH" ? "Blocking — Human fix required" : "Human review required",
+  };
+}
+
+function explainDup(dup) {
+  if (dup.kind === "EXACT") {
+    return {
+      what: `Exact duplicate of invoice #${dup.id} (${STATUS_LABELS[dup.status] || dup.status}) — ${dup.reason}.`,
+      why: "Approving both copies creates a direct risk of paying the same supplier twice.",
+      check: `Open invoice #${dup.id} and compare visually. Reject the duplicate copy with a clear reason before approving the valid one.`,
+      req: "Blocking — Cannot approve",
+    };
+  }
+  return {
+    what: `Potential duplicate of invoice #${dup.id} (${STATUS_LABELS[dup.status] || dup.status}) — ${dup.reason}.`,
+    why: "Slight vendor spelling variations (e.g. missing 'Ltd') can hide duplicate invoices from exact checks.",
+    check: `Compare invoice #${dup.id} side-by-side. If legitimate, record a written explanation in the decision comment.`,
+    req: "Mandatory comment required",
+  };
+}
+
+/* ================= COMPUTED METRICS (100% REAL DATA) ================= */
+function getCounts() {
+  const c = { total: state.invoices.length, review: 0, ready: 0, dups: 0, failed: 0, approved: 0, rejected: 0 };
+  for (const inv of state.invoices) {
+    if (inv.status === "NEEDS_REVIEW") c.review++;
+    else if (inv.status === "READY_FOR_APPROVAL") c.ready++;
+    else if (inv.status === "DUPLICATE_FLAGGED") c.dups++;
+    else if (inv.status === "PROCESSING_FAILED") c.failed++;
+    else if (inv.status === "APPROVED") c.approved++;
+    else if (inv.status === "REJECTED") c.rejected++;
+  }
+  return c;
+}
+
+function valueByCurrency(list) {
+  const totals = new Map();
+  for (const inv of list) {
+    const val = parseMoney(inv.data?.total);
+    if (val === null) continue;
+    const cur = (inv.data?.currency || "Unspecified").toUpperCase();
+    totals.set(cur, (totals.get(cur) || 0) + val);
+  }
+  return [...totals.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+function allHistoryEvents() {
+  const out = [];
+  for (const inv of state.invoices) {
+    for (const h of inv.history || []) {
+      out.push({ ...h, invoiceId: inv.id, vendor: inv.data?.vendor_name || inv.filename, invoiceNo: inv.data?.invoice_number || "—" });
+    }
+  }
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
+
+function derivedVendors() {
+  const map = new Map();
+  for (const inv of state.invoices) {
+    const raw = (inv.data?.vendor_name || "").trim();
+    if (!raw) continue;
+    const key = norm(raw);
+    if (!map.has(key)) map.set(key, { key, name: raw, variants: new Set(), count: 0, issues: 0, dups: 0, totals: new Map() });
+    const entry = map.get(key);
+    entry.variants.add(raw);
+    entry.count++;
+    if (inv.issues.length) entry.issues++;
+    if (inv.duplicates.length) entry.dups++;
+    const val = parseMoney(inv.data?.total);
+    if (val !== null) {
+      const cur = (inv.data?.currency || "Unspecified").toUpperCase();
+      entry.totals.set(cur, (entry.totals.get(cur) || 0) + val);
+    }
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+function duplicatePairs() {
+  const seen = new Set();
+  const pairs = [];
+  for (const inv of state.invoices) {
+    for (const d of inv.duplicates || []) {
+      const key = [inv.id, d.id].sort((a, b) => a - b).join("-");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const other = state.invoices.find(x => x.id === d.id);
+      if (!other) continue;
+      pairs.push({ a: inv, b: other, kind: d.kind, reason: d.reason });
+    }
+  }
+  return pairs;
+}
+
+/* ================= NAVIGATION & CHROME ================= */
+function renderSidebar() {
+  const c = getCounts();
+  const groups = [
+    {
+      label: "Workspace",
+      items: [
+        { id: "overview", label: "Overview", icon: "home" },
+        { id: "inbox", label: "Invoice Inbox", icon: "inbox", badge: c.total },
+        { id: "review", label: "Needs Review", icon: "alert", badge: c.review + c.failed, cls: c.review + c.failed ? "warn" : "" },
+        { id: "duplicates", label: "Duplicates", icon: "copy", badge: c.dups, cls: c.dups ? "err" : "" },
+      ],
+    },
+    {
+      label: "Records",
+      items: [
+        { id: "vendors", label: "Vendors", icon: "building" },
+        { id: "history", label: "Processing History", icon: "history" },
+      ],
+    },
+    {
+      label: "System",
+      items: [
+        { id: "settings", label: "Settings", icon: "settings" },
+      ],
+    },
+  ];
+  const nav = document.getElementById("nav");
+  nav.replaceChildren(...groups.map(g => el("div", {},
+    el("div", { className: "nav-group-label" }, g.label),
+    ...g.items.map(it => el("button", {
+      type: "button",
+      className: "nav-item" + ((state.route === it.id || (state.route === "detail" && state.prevRoute === it.id)) ? " active" : ""),
+      onClick: () => go(it.id),
+    },
+      icon(it.icon, 16),
+      el("span", {}, it.label),
+      it.badge !== undefined && it.badge > 0 ? el("span", { className: `nav-badge ${it.cls || ""}` }, String(it.badge)) : null
+    ))
+  )));
+
+  const notifBtn = document.getElementById("notifBtn");
+  const alertCount = c.review + c.dups + c.failed;
+  notifBtn.replaceChildren(icon("bell", 17), alertCount > 0 ? el("span", { className: "notif-count" }, String(alertCount)) : null);
+}
+
+function updateChrome() {
+  const titles = {
+    overview: "Overview",
+    inbox: "Invoice Inbox",
+    review: "Needs Review",
+    duplicates: "Duplicates",
+    vendors: "Vendors",
+    history: "Processing History",
+    settings: "Settings",
+    detail: state.selectedId ? `Invoice #${state.selectedId}` : "Invoice Review",
+  };
+  document.getElementById("crumb").textContent = titles[state.route] || "SmartDocs";
+
+  if (state.meta) {
+    const m = state.meta;
+    document.getElementById("userNameEl").textContent = m.user || "clerk";
+    document.getElementById("avatarEl").textContent = (m.user || "C").slice(0, 1).toUpperCase();
+    const chip = document.getElementById("modeChip");
+    const dot = document.getElementById("modeDot");
+    const sideDot = document.getElementById("sideDot");
     if (m.mock_ai) {
-      pill.textContent = "MOCK AI MODE";
-      pill.className = "mode-pill mock";
+      chip.className = "mode-chip mock";
+      dot.className = "status-dot mock";
+      sideDot.className = "status-dot mock";
+      document.getElementById("modeText").textContent = "Mock AI Mode";
+      document.getElementById("sideEngine").textContent = "Mock AI Active";
+      document.getElementById("sideModel").textContent = "Placeholder data only";
       document.getElementById("mockBanner").classList.remove("hidden");
     } else {
-      pill.textContent = `Gemini Live (${m.model})`;
-      pill.className = "mode-pill live";
+      chip.className = "mode-chip live";
+      dot.className = "status-dot live";
+      sideDot.className = "status-dot live";
+      document.getElementById("modeText").textContent = "Gemini Live";
+      document.getElementById("sideEngine").textContent = "Gemini Connected";
+      document.getElementById("sideModel").textContent = m.model || "gemini-3.5-flash-lite";
       document.getElementById("mockBanner").classList.add("hidden");
     }
-  } catch { /* ignore meta fetch error */ }
-}
-
-function renderCounts() {
-  const n = {};
-  allInvoices.forEach(i => { n[i.status] = (n[i.status] || 0) + 1; });
-  const withIssues = allInvoices.filter(i => i.issues.length > 0).length;
-  const defs = [
-    ["Total invoices", allInvoices.length, "", ""],
-    ["Needs review", n.NEEDS_REVIEW || 0, "k-warn", "NEEDS_REVIEW"],
-    ["Ready", n.READY_FOR_APPROVAL || 0, "k-ok", "READY_FOR_APPROVAL"],
-    ["Duplicates", n.DUPLICATE_FLAGGED || 0, "k-err", "DUPLICATE_FLAGGED"],
-    ["Approved", n.APPROVED || 0, "k-ok", "APPROVED"],
-    ["Rejected", n.REJECTED || 0, "k-slate", "REJECTED"],
-    ["With issues", withIssues, "k-err", "__ISSUES__"],
-  ];
-  countsEl.replaceChildren(...defs.map(([label, value, cls, filterVal]) =>
-    el("button", {
-      type: "button",
-      className: `kpi ${cls}` + ((statusFilter.value === filterVal && filterVal !== "__ISSUES__") ? " active" : ""),
-      onClick: () => {
-        if (filterVal === "__ISSUES__") {
-          statusFilter.value = "";
-          drawQueue(true);
-        } else {
-          statusFilter.value = filterVal;
-          drawQueue(false);
-        }
-        renderCounts();
-      },
-    }, el("span", {}, label), el("b", {}, String(value)))
-  ));
-}
-
-function drawQueue(onlyIssues = false) {
-  const q = searchInput.value.trim().toLowerCase();
-  const st = statusFilter.value;
-  const filtered = allInvoices.filter(i => {
-    if (onlyIssues && !i.issues.length) return false;
-    if (st && i.status !== st) return false;
-    if (!q) return true;
-    const hay = `${i.data.vendor_name || ""} ${i.data.invoice_number || ""} ${i.filename || ""} ${i.id}`.toLowerCase();
-    return hay.includes(q);
-  });
-
-  if (!filtered.length) {
-    listEl.replaceChildren(el("tr", {}, el("td", { colSpan: 7, className: "empty" }, "No invoices match your filter. Upload a PDF, PNG, or JPG above.")));
-    return;
   }
-
-  listEl.replaceChildren(...filtered.map(i => {
-    const flags = el("td", {});
-    if (i.issues.length) flags.append(el("span", { className: "pill tag-err" }, `${i.issues.length} issue${i.issues.length > 1 ? "s" : ""}`));
-    if (i.duplicates.length) flags.append(el("span", { className: "pill tag-err" }, "DUP"));
-    if (i.uncertain_fields?.length) flags.append(el("span", { className: "pill tag-warn" }, "Unsure"));
-    if (i.data.mock) flags.append(el("span", { className: "pill tag-warn" }, "MOCK"));
-    if (!flags.childNodes.length) flags.append(el("span", { style: "color:#627d98;font-size:12px" }, "Clean"));
-
-    return el("tr", {
-      className: "row" + (i.id === selectedId ? " selected" : ""),
-      onClick: () => openInvoice(i.id),
-    },
-      el("td", {}, `#${i.id}`),
-      el("td", {}, el("strong", {}, i.data.vendor_name || i.filename), i.data.vendor_name ? el("div", { style: "font-size:11.5px;color:#627d98" }, i.filename) : null),
-      el("td", {}, i.data.invoice_number || "—"),
-      el("td", {}, i.data.invoice_date || "—"),
-      el("td", { className: "num" }, i.data.total ?? "—"),
-      flags,
-      el("td", {}, el("span", { className: `pill ${i.status}` }, STATUS_LABELS[i.status] || i.status)),
-    );
-  }));
 }
 
-async function loadInvoices() {
-  try {
-    allInvoices = await api("/api/invoices");
-    renderCounts();
-    drawQueue(false);
-    if (selectedId) {
-      const updated = allInvoices.find(x => x.id === selectedId);
-      if (updated) renderWorkbench(updated);
-    }
-  } catch { /* message already displayed */ }
+function closeMobileNav() {
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("scrim").classList.remove("show");
+}
+
+function go(route, opts = {}) {
+  closeMobileNav();
+  if (route !== "detail") {
+    state.prevRoute = route;
+    state.selectedId = null;
+  }
+  state.route = route;
+  if (opts.statusFilter !== undefined) state.statusFilter = opts.statusFilter;
+  if (opts.vendorFilter !== undefined) state.vendorFilter = opts.vendorFilter;
+  render();
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function openInvoice(id) {
-  const inv = allInvoices.find(x => x.id === id);
-  if (!inv) return;
-  selectedId = id;
-  drawQueue(false);
-  renderWorkbench(inv);
-  workEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (state.route !== "detail") state.prevRoute = state.route;
+  state.selectedId = id;
+  state.imgZoom = 100;
+  state.route = "detail";
+  document.getElementById("notifPopover").classList.add("hidden");
+  render();
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-function renderWorkbench(v) {
+/* ================= VIEWS ================= */
+function renderSkeleton() {
+  return el("div", { className: "card" },
+    el("div", { className: "card-body", style: "display:flex;flex-direction:column;gap:14px" },
+      ...[1, 2, 3, 4, 5].map(() => el("div", { style: "display:grid;grid-template-columns:60px 1.6fr 1fr 1fr 120px;gap:14px" },
+        el("div", { className: "skeleton" }),
+        el("div", { className: "skeleton" }),
+        el("div", { className: "skeleton" }),
+        el("div", { className: "skeleton" }),
+        el("div", { className: "skeleton" }),
+      ))
+    )
+  );
+}
+
+function renderOverview() {
+  const c = getCounts();
+  const underReview = state.invoices.filter(i => ["NEEDS_REVIEW", "DUPLICATE_FLAGGED", "PROCESSING_FAILED"].includes(i.status));
+  const reviewVals = valueByCurrency(underReview);
+  const recentActivity = allHistoryEvents().slice(0, 7);
+  const attention = underReview.slice(0, 5);
+
+  const kpis = el("div", { className: "kpi-grid" },
+    el("button", { type: "button", className: "kpi", onClick: () => go("inbox", { statusFilter: "", vendorFilter: "" }) },
+      el("div", { className: "kpi-top" }, el("span", {}, "Total processed"), el("span", { className: "kpi-icon brand" }, icon("inbox", 14))),
+      el("div", { className: "kpi-val" }, String(c.total)),
+      el("div", { className: "kpi-sub" }, `${c.approved} approved · ${c.rejected} rejected`)
+    ),
+    el("button", { type: "button", className: "kpi", onClick: () => go("review") },
+      el("div", { className: "kpi-top" }, el("span", {}, "Pending review"), el("span", { className: "kpi-icon warn" }, icon("alert", 14))),
+      el("div", { className: "kpi-val" }, String(c.review + c.failed)),
+      el("div", { className: "kpi-sub" }, c.failed ? `${c.failed} extraction failure(s)` : "Math, missing field, or unsure")
+    ),
+    el("button", { type: "button", className: "kpi", onClick: () => go("duplicates") },
+      el("div", { className: "kpi-top" }, el("span", {}, "Potential duplicates"), el("span", { className: "kpi-icon err" }, icon("copy", 14))),
+      el("div", { className: "kpi-val" }, String(c.dups)),
+      el("div", { className: "kpi-sub" }, "Blocked or comment required")
+    ),
+    el("button", { type: "button", className: "kpi", onClick: () => go("inbox", { statusFilter: "READY_FOR_APPROVAL", vendorFilter: "" }) },
+      el("div", { className: "kpi-top" }, el("span", {}, "Ready for approval"), el("span", { className: "kpi-icon ok" }, icon("checkCircle", 14))),
+      el("div", { className: "kpi-val" }, String(c.ready)),
+      el("div", { className: "kpi-sub" }, "Passed checks · awaits clerk")
+    ),
+    el("div", { className: "kpi" },
+      el("div", { className: "kpi-top" }, el("span", {}, "Value under review"), el("span", { className: "kpi-icon brand" }, icon("wallet", 14))),
+      reviewVals.length
+        ? el("div", { className: "value-list" }, ...reviewVals.map(([cur, sum]) => el("span", { className: "value-pill" }, fmtSum(sum, cur))))
+        : el("div", { className: "kpi-val", style: "font-size:18px;color:var(--muted)" }, "—"),
+      el("div", { className: "kpi-sub" }, reviewVals.length > 1 ? "Shown per currency (not summed)" : "Sum of open flagged invoices")
+    )
+  );
+
+  const distRows = [
+    ["Ready for approval", c.ready, "ok"],
+    ["Needs review", c.review, "warn"],
+    ["Duplicate flagged", c.dups, "err"],
+    ["Processing failed", c.failed, "err"],
+    ["Approved", c.approved, "ok"],
+    ["Rejected", c.rejected, "slate"],
+  ];
+
+  const distCard = el("div", { className: "card" },
+    el("div", { className: "card-head" },
+      el("div", {}, el("h2", {}, "Processing Breakdown"), el("p", {}, "Live distribution from stored invoices")),
+      el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: loadInvoices }, icon("refresh", 13), "Refresh")
+    ),
+    el("div", { className: "card-body" },
+      c.total === 0
+        ? el("div", { className: "empty-state", style: "padding:20px" },
+            el("p", {}, "Upload your first supplier invoice to see processing metrics."))
+        : el("div", { className: "dist-bars" }, ...distRows.map(([label, n, cls]) => {
+            const pct = c.total ? Math.round((n / c.total) * 100) : 0;
+            return el("div", { className: "dist-row" },
+              el("div", { className: "dist-meta" },
+                el("span", {}, label),
+                el("strong", { className: "num" }, `${n} (${pct}%)`)
+              ),
+              el("div", { className: "dist-track" }, el("div", { className: `dist-fill ${cls}`, style: `width:${pct}%` }))
+            );
+          }))
+    )
+  );
+
+  const attnCard = el("div", { className: "card" },
+    el("div", { className: "card-head" },
+      el("div", {}, el("h2", {}, "Requires Human Attention"), el("p", {}, "Invoices blocked from approval until reviewed")),
+      el("button", { type: "button", className: "btn btn-ghost btn-sm", onClick: () => go("review") }, "View all")
+    ),
+    attention.length
+      ? el("div", { className: "table-wrap" },
+          el("table", { className: "data-table" },
+            el("tbody", {}, ...attention.map(inv => el("tr", { className: "clickable", onClick: () => openInvoice(inv.id) },
+              el("td", {}, el("div", { className: "cell-main" }, inv.data?.vendor_name || inv.filename), el("div", { className: "cell-sub mono" }, `#${inv.id} · ${inv.data?.invoice_number || "Missing #"}`)),
+              el("td", { className: "num mono" }, fmtMoney(inv.data?.total, inv.data?.currency)),
+              el("td", { style: "width:1%" }, statusPill(inv.status))
+            )))
+          )
+        )
+      : el("div", { className: "empty-state", style: "padding:24px" },
+          el("div", { className: "empty-icon" }, icon("checkCircle", 20)),
+          el("h3", {}, "All clear"),
+          el("p", {}, "No invoices are currently blocked with validation errors or duplicate flags."))
+  );
+
+  const activityCard = el("div", { className: "card" },
+    el("div", { className: "card-head" },
+      el("div", {}, el("h2", {}, "Recent Activity"), el("p", {}, "Latest audit trail events across invoices")),
+      el("button", { type: "button", className: "btn btn-ghost btn-sm", onClick: () => go("history") }, "Full log")
+    ),
+    el("div", { className: "card-body" },
+      recentActivity.length
+        ? el("div", { className: "timeline" }, ...recentActivity.map(ev => {
+            const actIcon = ev.action === "APPROVED" ? "check" : ev.action === "REJECTED" ? "x" : ev.action === "CORRECT" ? "edit" : "upload";
+            const summary = ev.detail?.comment
+              ? `“${ev.detail.comment}”`
+              : ev.action === "CORRECT"
+                ? (() => { const ch = diffKeys(ev.detail?.before, ev.detail?.after); return ch.length ? `Edited ${ch.map(labelize).join(", ")}` : "Saved edits"; })()
+                : `Uploaded ${ev.detail?.filename || ""}${ev.detail?.mock ? " (mock)" : ""}`;
+            return el("div", { className: "tl-item" },
+              el("div", { className: `tl-dot ${ev.action}` }, icon(actIcon, 12)),
+              el("div", { className: "tl-body" },
+                el("div", { className: "tl-top" },
+                  el("span", {}, el("button", { type: "button", style: "border:0;background:none;padding:0;color:var(--brand);font-weight:600", onClick: () => openInvoice(ev.invoiceId) }, `#${ev.invoiceId}`), ` ${ev.vendor} · ${ev.action}`),
+                  el("span", { className: "tl-time" }, fmtTime(ev.at))
+                ),
+                el("div", { className: "tl-desc" }, `${ev.who} — ${summary}`)
+              )
+            );
+          }))
+        : el("div", { className: "empty-state", style: "padding:20px" }, el("p", {}, "No activity recorded yet."))
+    )
+  );
+
+  return el("div", { style: "display:flex;flex-direction:column;gap:18px" },
+    el("div", { className: "page-head" },
+      el("div", {},
+        el("h1", {}, "Accounts Payable Overview"),
+        el("p", {}, "AI reads invoices. Python validates math & duplicates. Clerks decide. No payments are executed.")
+      ),
+      el("div", { className: "page-actions" },
+        el("button", { type: "button", className: "btn btn-secondary", onClick: () => go("inbox", { statusFilter: "", vendorFilter: "" }) }, "Open Inbox"),
+        el("button", { type: "button", className: "btn btn-primary", onClick: openUploadModal }, icon("upload", 14), "Upload Invoice")
+      )
+    ),
+    kpis,
+    el("div", { className: "overview-grid" },
+      el("div", { style: "display:flex;flex-direction:column;gap:16px" }, attnCard, distCard),
+      activityCard
+    )
+  );
+}
+
+function getFilteredSorted(mode) {
+  const q = state.search.trim().toLowerCase();
+  const list = state.invoices.filter(inv => {
+    if (mode === "review" && !["NEEDS_REVIEW", "PROCESSING_FAILED"].includes(inv.status)) return false;
+    if (mode === "inbox" && state.statusFilter && inv.status !== state.statusFilter) return false;
+    if (mode === "inbox" && state.vendorFilter && norm(inv.data?.vendor_name) !== state.vendorFilter) return false;
+    if (!q) return true;
+    const hay = `${inv.id} ${inv.data?.vendor_name || ""} ${inv.data?.invoice_number || ""} ${inv.data?.po_number || ""} ${inv.filename || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  const dir = state.sortDir === "asc" ? 1 : -1;
+  list.sort((a, b) => {
+    const k = state.sortKey;
+    if (k === "id") return (a.id - b.id) * dir;
+    if (k === "vendor") return String(a.data?.vendor_name || a.filename).localeCompare(String(b.data?.vendor_name || b.filename)) * dir;
+    if (k === "number") return String(a.data?.invoice_number || "").localeCompare(String(b.data?.invoice_number || "")) * dir;
+    if (k === "date") return String(a.data?.invoice_date || "").localeCompare(String(b.data?.invoice_date || "")) * dir;
+    if (k === "amount") return ((parseMoney(a.data?.total) ?? -1) - (parseMoney(b.data?.total) ?? -1)) * dir;
+    if (k === "status") return a.status.localeCompare(b.status) * dir;
+    return 0;
+  });
+  return list;
+}
+
+function renderQueueView(mode) {
+  const isReview = mode === "review";
+  const rows = getFilteredSorted(mode);
+
+  const toggleSort = key => {
+    if (state.sortKey === key) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+    else { state.sortKey = key; state.sortDir = key === "vendor" ? "asc" : "desc"; }
+    render();
+  };
+  const sortArrow = key => state.sortKey === key ? (state.sortDir === "asc" ? " ↑" : " ↓") : "";
+
+  const filterChips = el("div", { className: "toolbar-left" });
+  if (!isReview) {
+    filterChips.append(
+      el("select", {
+        className: "field-ctl",
+        ariaLabel: "Filter by status",
+        value: state.statusFilter,
+        onChange: e => { state.statusFilter = e.target.value; render(); },
+      },
+        el("option", { value: "" }, "All statuses"),
+        ...Object.entries(STATUS_LABELS).map(([val, lbl]) => el("option", { value: val }, lbl))
+      )
+    );
+    if (state.vendorFilter) {
+      filterChips.append(el("button", {
+        type: "button", className: "btn btn-secondary btn-sm",
+        onClick: () => { state.vendorFilter = ""; render(); },
+      }, `Vendor filter active ×`));
+    }
+  } else {
+    filterChips.append(el("span", { style: "font-size:12.5px;color:var(--muted)" }, "Showing invoices requiring human correction or manual entry."));
+  }
+
+  return el("div", { style: "display:flex;flex-direction:column;gap:16px" },
+    el("div", { className: "page-head" },
+      el("div", {},
+        el("h1", {}, isReview ? "Needs Review" : "Invoice Inbox"),
+        el("p", {}, `${rows.length} invoice${rows.length === 1 ? "" : "s"} shown` + (state.search ? ` matching “${state.search}”` : ""))
+      ),
+      el("div", { className: "page-actions" },
+        el("button", { type: "button", className: "btn btn-secondary", onClick: loadInvoices }, icon("refresh", 14), "Refresh"),
+        el("button", { type: "button", className: "btn btn-primary", onClick: openUploadModal }, icon("upload", 14), "Upload Invoice")
+      )
+    ),
+    el("div", { className: "card" },
+      el("div", { className: "toolbar" },
+        filterChips,
+        el("div", { className: "toolbar-right" },
+          state.search ? el("button", { type: "button", className: "btn btn-ghost btn-sm", onClick: () => { state.search = ""; document.getElementById("globalSearch").value = ""; render(); } }, "Clear search") : null
+        )
+      ),
+      rows.length
+        ? el("div", { className: "table-wrap" },
+            el("table", { className: "data-table" },
+              el("thead", {}, el("tr", {},
+                el("th", { className: "sortable", onClick: () => toggleSort("id") }, `#${sortArrow("id")}`),
+                el("th", { className: "sortable", onClick: () => toggleSort("vendor") }, `Vendor / File${sortArrow("vendor")}`),
+                el("th", { className: "sortable", onClick: () => toggleSort("number") }, `Invoice #${sortArrow("number")}`),
+                el("th", { className: "sortable", onClick: () => toggleSort("date") }, `Date${sortArrow("date")}`),
+                el("th", { className: "sortable num", onClick: () => toggleSort("amount") }, `Total${sortArrow("amount")}`),
+                el("th", {}, "Indicators"),
+                el("th", { className: "sortable", onClick: () => toggleSort("status") }, `Status${sortArrow("status")}`)
+              )),
+              el("tbody", {}, ...rows.map(inv => {
+                const flags = el("div", { className: "tag-stack" });
+                if (inv.issues.length) flags.append(el("span", { className: "tag err" }, `${inv.issues.length} issue${inv.issues.length > 1 ? "s" : ""}`));
+                if (inv.duplicates.length) {
+                  const hasExact = inv.duplicates.some(d => d.kind === "EXACT");
+                  flags.append(el("span", { className: hasExact ? "tag err" : "tag warn" }, hasExact ? "Exact dup" : "Potential dup"));
+                }
+                if (inv.uncertain_fields?.length) flags.append(el("span", { className: "tag warn" }, `${inv.uncertain_fields.length} unsure`));
+                if (inv.data?.mock) flags.append(el("span", { className: "tag warn" }, "MOCK"));
+                if (!flags.childNodes.length) flags.append(el("span", { className: "tag ok" }, "Clean"));
+
+                return el("tr", { className: "clickable", onClick: () => openInvoice(inv.id) },
+                  el("td", { className: "mono", style: "color:var(--muted)" }, `#${inv.id}`),
+                  el("td", {},
+                    el("div", { className: "cell-main" }, inv.data?.vendor_name || inv.filename),
+                    el("div", { className: "cell-sub" }, inv.filename + (inv.data?.po_number ? ` · ${inv.data.po_number}` : ""))
+                  ),
+                  el("td", { className: "mono" }, inv.data?.invoice_number || el("span", { style: "color:var(--err);font-weight:600" }, "Missing")),
+                  el("td", { className: "mono" }, inv.data?.invoice_date || "—"),
+                  el("td", { className: "num mono", style: "font-weight:600" }, fmtMoney(inv.data?.total, inv.data?.currency)),
+                  el("td", {}, flags),
+                  el("td", {}, statusPill(inv.status))
+                );
+              }))
+            )
+          )
+        : el("div", { className: "empty-state" },
+            el("div", { className: "empty-icon" }, icon(isReview ? "checkCircle" : "inbox", 20)),
+            el("h3", {}, isReview ? "No invoices need review" : "No matching invoices"),
+            el("p", {}, isReview ? "Everything uploaded has passed automated checks or is already closed." : "Try clearing your filters or upload a new PDF, PNG, or JPG invoice."),
+            !isReview ? el("button", { type: "button", className: "btn btn-primary btn-sm", style: "margin-top:6px", onClick: openUploadModal }, icon("upload", 13), "Upload Invoice") : null
+          )
+    )
+  );
+}
+
+function renderDuplicatesView() {
+  const pairs = duplicatePairs();
+  return el("div", { style: "display:flex;flex-direction:column;gap:16px" },
+    el("div", { className: "page-head" },
+      el("div", {},
+        el("h1", {}, "Duplicate Detection"),
+        el("p", {}, "Side-by-side pairs flagged by SHA-256 hash, vendor + invoice number, or secondary total matching.")
+      )
+    ),
+    pairs.length
+      ? el("div", { className: "dup-grid" }, ...pairs.map(p => el("div", { className: `dup-card ${p.kind}` },
+          el("div", { style: "display:flex;flex-direction:column;gap:4px;min-width:240px;flex:1" },
+            el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" },
+              el("span", { className: p.kind === "EXACT" ? "tag err" : "tag warn" }, `${p.kind} DUPLICATE`),
+              el("strong", { style: "font-size:13.5px" }, p.reason)
+            ),
+            el("div", { style: "font-size:12.5px;color:var(--ink-2)" },
+              `#${p.a.id} ${p.a.data?.vendor_name || p.a.filename} (${p.a.data?.invoice_number || "—"}, ${fmtMoney(p.a.data?.total, p.a.data?.currency)})  ↔  #${p.b.id} ${p.b.data?.vendor_name || p.b.filename} (${p.b.data?.invoice_number || "—"}, ${fmtMoney(p.b.data?.total, p.b.data?.currency)})`
+            ),
+            el("div", { style: "font-size:11.5px;color:var(--muted)" },
+              p.kind === "EXACT"
+                ? "Action: Reject the duplicate copy with a reason before approving the valid invoice."
+                : "Action: Compare both scans closely. Approval requires a written explanation."
+            )
+          ),
+          el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+            el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => openInvoice(p.a.id) }, `Review #${p.a.id}`),
+            el("button", { type: "button", className: "btn btn-primary btn-sm", onClick: () => openInvoice(p.b.id) }, `Review #${p.b.id}`)
+          )
+        )))
+      : el("div", { className: "card" },
+          el("div", { className: "empty-state" },
+            el("div", { className: "empty-icon" }, icon("checkCircle", 20)),
+            el("h3", {}, "No duplicate invoices detected"),
+            el("p", {}, "Exact file copies, re-scanned matches, and vendor-variant matches will appear here automatically.")
+          )
+        )
+  );
+}
+
+function renderVendorsView() {
+  const vendors = derivedVendors();
+  return el("div", { style: "display:flex;flex-direction:column;gap:16px" },
+    el("div", { className: "page-head" },
+      el("div", {},
+        el("h1", {}, "Vendors"),
+        el("p", {}, "Supplier summary derived from uploaded invoices.")
+      )
+    ),
+    el("div", { className: "banner info" },
+      icon("shield", 15),
+      el("span", {}, "Read-only derived directory: no external master vendor database is connected yet. Records are grouped by normalized vendor name.")
+    ),
+    el("div", { className: "card" },
+      vendors.length
+        ? el("div", { className: "table-wrap" },
+            el("table", { className: "data-table" },
+              el("thead", {}, el("tr", {},
+                el("th", {}, "Vendor"),
+                el("th", {}, "Printed Spellings"),
+                el("th", { className: "num" }, "Invoices"),
+                el("th", {}, "Total Value"),
+                el("th", {}, "Flags"),
+                el("th", {}, "")
+              )),
+              el("tbody", {}, ...vendors.map(v => el("tr", {},
+                el("td", {}, el("div", { className: "cell-main" }, v.name)),
+                el("td", { style: "font-size:12px;color:var(--muted)" }, [...v.variants].join(", ")),
+                el("td", { className: "num mono" }, String(v.count)),
+                el("td", {}, el("div", { className: "value-list" }, ...[...v.totals.entries()].map(([cur, sum]) => el("span", { className: "value-pill" }, fmtSum(sum, cur))))),
+                el("td", {}, el("div", { className: "tag-stack" },
+                  v.issues ? el("span", { className: "tag err" }, `${v.issues} w/ issues`) : null,
+                  v.dups ? el("span", { className: "tag warn" }, `${v.dups} dup`) : null,
+                  !v.issues && !v.dups ? el("span", { className: "tag ok" }, "Clean") : null
+                )),
+                el("td", { style: "text-align:right" }, el("button", {
+                  type: "button", className: "btn btn-secondary btn-sm",
+                  onClick: () => go("inbox", { vendorFilter: v.key, statusFilter: "" }),
+                }, "View invoices"))
+              )))
+            )
+          )
+        : el("div", { className: "empty-state" },
+            el("div", { className: "empty-icon" }, icon("building", 20)),
+            el("h3", {}, "No vendors yet"),
+            el("p", {}, "Suppliers will appear here automatically once invoices are extracted."))
+    )
+  );
+}
+
+function renderHistoryView() {
+  const events = allHistoryEvents().filter(e => !state.historyActionFilter || e.action === state.historyActionFilter);
+  return el("div", { style: "display:flex;flex-direction:column;gap:16px" },
+    el("div", { className: "page-head" },
+      el("div", {},
+        el("h1", {}, "Processing History"),
+        el("p", {}, "Append-only audit trail across all uploads, human edits, approvals, and rejections.")
+      ),
+      el("div", { className: "page-actions" },
+        el("select", {
+          className: "field-ctl",
+          value: state.historyActionFilter,
+          ariaLabel: "Filter by action",
+          onChange: e => { state.historyActionFilter = e.target.value; render(); },
+        },
+          el("option", { value: "" }, "All actions"),
+          ...["UPLOAD", "CORRECT", "APPROVED", "REJECTED"].map(a => el("option", { value: a }, a))
+        )
+      )
+    ),
+    el("div", { className: "card" },
+      events.length
+        ? el("div", { className: "table-wrap" },
+            el("table", { className: "data-table" },
+              el("thead", {}, el("tr", {},
+                el("th", {}, "Timestamp"),
+                el("th", {}, "Action"),
+                el("th", {}, "Invoice"),
+                el("th", {}, "User"),
+                el("th", {}, "Details")
+              )),
+              el("tbody", {}, ...events.map(ev => {
+                const badgeCls = ev.action === "APPROVED" ? "ok" : ev.action === "REJECTED" ? "err" : ev.action === "CORRECT" ? "warn" : "info";
+                const desc = ev.detail?.comment
+                  ? `Comment: “${ev.detail.comment}”`
+                  : ev.action === "CORRECT"
+                    ? (() => { const ch = diffKeys(ev.detail?.before, ev.detail?.after); return ch.length ? `Edited: ${ch.map(labelize).join(", ")}` : "Updated line items / saved values"; })()
+                    : `Uploaded ${ev.detail?.filename || ""}${ev.detail?.extraction_status ? ` (${ev.detail.extraction_status})` : ""}${ev.detail?.mock ? " · MOCK" : ""}`;
+                return el("tr", { className: "clickable", onClick: () => openInvoice(ev.invoiceId) },
+                  el("td", { className: "mono", style: "white-space:nowrap;color:var(--muted)" }, fmtTime(ev.at)),
+                  el("td", {}, el("span", { className: `tag ${badgeCls}` }, ev.action)),
+                  el("td", {}, el("div", { className: "cell-main" }, `#${ev.invoiceId} · ${ev.vendor}`), el("div", { className: "cell-sub mono" }, ev.invoiceNo)),
+                  el("td", {}, ev.who),
+                  el("td", { style: "color:var(--ink-2)" }, desc)
+                );
+              }))
+            )
+          )
+        : el("div", { className: "empty-state" },
+            el("div", { className: "empty-icon" }, icon("history", 20)),
+            el("h3", {}, "No history records"),
+            el("p", {}, "Audit events will appear here as invoices are uploaded and reviewed."))
+    )
+  );
+}
+
+function renderSettingsView() {
+  const m = state.meta;
+  return el("div", { style: "display:flex;flex-direction:column;gap:16px" },
+    el("div", { className: "page-head" },
+      el("div", {},
+        el("h1", {}, "Settings & Runtime Configuration"),
+        el("p", {}, "Live environment status reported by the backend API.")
+      )
+    ),
+    el("div", { className: "settings-grid" },
+      el("div", { className: "card" },
+        el("div", { className: "card-head" }, el("h2", {}, "AI Extraction Engine")),
+        el("div", { className: "card-body" },
+          el("div", { className: "kv-row" }, el("span", {}, "Operating mode"), el("strong", {}, m ? (m.mock_ai ? "Mock AI (placeholder data)" : "Gemini Live API") : "—")),
+          el("div", { className: "kv-row" }, el("span", {}, "Configured model"), el("strong", { className: "mono" }, m?.model || "—")),
+          el("div", { className: "kv-row" }, el("span", {}, "Prompt-injection defence"), el("strong", {}, "Enabled (untrusted-data prompt)")),
+          el("div", { className: "kv-row" }, el("span", {}, "Server-side mock flag guard"), el("strong", {}, "Enabled (AI cannot spoof mock=true)"))
+        )
+      ),
+      el("div", { className: "card" },
+        el("div", { className: "card-head" }, el("h2", {}, "Validation & Security Rules")),
+        el("div", { className: "card-body" },
+          el("div", { className: "kv-row" }, el("span", {}, "Rounding tolerance"), el("strong", { className: "mono" }, "±0.02 (Decimal)")),
+          el("div", { className: "kv-row" }, el("span", {}, "Upload limit"), el("strong", {}, "10 MB (PDF, PNG, JPG)")),
+          el("div", { className: "kv-row" }, el("span", {}, "MIME verification"), el("strong", {}, "Magic-byte inspection")),
+          el("div", { className: "kv-row" }, el("span", {}, "Double-approval guard"), el("strong", {}, "DB UNIQUE constraint (approved_key)")),
+          el("div", { className: "kv-row" }, el("span", {}, "Signed-in account"), el("strong", { className: "mono" }, m?.user || "—"))
+        )
+      ),
+      el("div", { className: "card" },
+        el("div", { className: "card-head" }, el("h2", {}, "Planned Enterprise Features")),
+        el("div", { className: "card-body" },
+          ...[
+            "SSO / Role-based access control",
+            "Dual approval threshold",
+            "Master vendor & PO matching",
+            "Python blur / scan quality scoring",
+            "ERP payment system export",
+          ].map(item => el("div", { className: "kv-row" }, el("span", {}, item), el("span", { className: "tag slate" }, "Not enabled")))
+        )
+      )
+    )
+  );
+}
+
+/* ================= SPLIT-SCREEN INVOICE DETAIL ================= */
+function renderDetailView() {
+  const v = state.invoices.find(x => x.id === state.selectedId);
+  if (!v) return el("div", { className: "card" }, el("div", { className: "empty-state" },
+    el("h3", {}, "Invoice not found"),
+    el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => go("inbox") }, "Back to Inbox")
+  ));
+
+  const idx = state.invoices.findIndex(x => x.id === v.id);
   const d = v.data || {};
   const o = v.original || {};
   const closed = v.stored_status === "APPROVED" || v.stored_status === "REJECTED";
   const unsureSet = new Set(v.uncertain_fields || []);
   const hasExactDup = v.duplicates.some(x => x.kind === "EXACT");
   const needsComment = v.duplicates.length > 0 || unsureSet.size > 0;
-
-  // Left preview pane
-  const isImage = (v.mime || "").startsWith("image/");
   const fileUrl = `/api/invoices/${v.id}/file`;
-  const previewContent = isImage
-    ? el("img", { src: fileUrl, alt: `Original invoice ${v.filename}` })
-    : el("iframe", { src: fileUrl, title: `Original invoice ${v.filename}` });
+  const isImage = (v.mime || "").startsWith("image/");
 
-  const leftPane = el("div", { className: "card preview-pane" },
-    el("div", { className: "pane-head" },
-      el("h2", {}, `Original: ${v.filename}`),
-      el("a", { href: fileUrl, target: "_blank", rel: "noopener" }, "Open in new tab")
+  const previewImg = isImage ? el("img", { src: fileUrl, alt: `Original invoice ${v.filename}`, style: `width:${state.imgZoom}%` }) : null;
+  const previewNode = isImage ? previewImg : el("iframe", { src: fileUrl, title: `Original invoice ${v.filename}` });
+
+  const leftPane = el("div", { className: "card preview-card" },
+    el("div", { className: "card-head" },
+      el("div", { style: "min-width:0" },
+        el("h2", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" }, v.filename),
+        el("p", { className: "mono" }, v.mime || "document")
+      ),
+      el("div", { className: "preview-tools" },
+        isImage ? el("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Zoom out", onClick: () => { state.imgZoom = Math.max(60, state.imgZoom - 20); previewImg.style.width = `${state.imgZoom}%`; } }, icon("zoomOut", 13)) : null,
+        isImage ? el("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Zoom in", onClick: () => { state.imgZoom = Math.min(200, state.imgZoom + 20); previewImg.style.width = `${state.imgZoom}%`; } }, icon("zoomIn", 13)) : null,
+        el("a", { href: fileUrl, target: "_blank", rel: "noopener", className: "btn btn-secondary btn-sm" }, icon("ext", 13), "Open")
+      )
     ),
-    el("div", { className: "preview-body" }, previewContent)
+    el("div", { className: "preview-canvas" }, previewNode)
   );
 
-  // Right review pane
-  const rightBody = el("div", { className: "review-body" });
+  const reviewStack = el("div", { className: "review-stack" });
 
-  // Alert cards
-  const alerts = el("div", { className: "alert-stack" });
+  // Structured warnings
   if (d.error) {
-    alerts.append(el("div", { className: "alert HIGH" },
-      el("div", {}, el("strong", {}, `Extraction failed (${d.error}): `), d.error_detail || "Enter the values manually or reject this invoice.")
-    ));
+    const g = explainIssue({ field: "extraction", severity: "HIGH", message: `${d.error}: ${d.error_detail || "AI could not read this invoice."}` });
+    reviewStack.append(makeWarnCard("HIGH", "Extraction failed", g));
   }
-  v.issues.forEach(x => alerts.append(el("div", { className: `alert ${x.severity}` },
-    el("div", {}, el("strong", {}, `${x.severity} · ${labelize(x.field)}: `), x.message)
-  )));
-  v.duplicates.forEach(x => alerts.append(el("div", { className: "alert HIGH" },
-    el("div", {}, el("strong", {}, `${x.kind} duplicate of #${x.id} (${x.status}): `), x.reason),
-    el("button", { type: "button", className: "link-btn", onClick: () => openInvoice(x.id) }, "Open #" + x.id)
+  v.issues.forEach(iss => reviewStack.append(makeWarnCard(iss.severity, `${iss.severity} · ${labelize(iss.field)}`, explainIssue(iss))));
+  v.duplicates.forEach(dup => reviewStack.append(makeWarnCard(dup.kind === "EXACT" ? "HIGH" : "MEDIUM", `${dup.kind} duplicate · #${dup.id}`, explainDup(dup),
+    el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => openInvoice(dup.id) }, `Open #${dup.id}`)
   )));
   if (unsureSet.size) {
-    alerts.append(el("div", { className: "alert MEDIUM" },
-      el("div", {}, el("strong", {}, "AI uncertain fields: "), [...unsureSet].join(", "), ". Verify carefully against the original scan.")
-    ));
+    reviewStack.append(makeWarnCard("MEDIUM", "Uncertain AI extraction", {
+      what: `AI flagged ${[...unsureSet].join(", ")} as uncertain or hard to read.`,
+      why: "Blurry, skewed, or ambiguous fields increase the chance of silent misreads.",
+      check: "Zoom into the original scan and confirm each flagged field before approving.",
+      req: "Mandatory comment required",
+    }));
   }
-  if (alerts.childNodes.length) rightBody.append(alerts);
 
-  // Form sections
+  // Grouped editable fields
   const inputs = {};
+  const fieldWraps = {};
   for (const group of FIELD_GROUPS) {
     const grid = el("div", { className: "field-grid" });
     for (const k of group.keys) {
       const edited = String(o[k] ?? "") !== String(d[k] ?? "");
       const unsure = unsureSet.has(k);
-      const labelEl = el("label", { htmlFor: `f_${k}` }, el("span", {}, labelize(k)));
-      if (edited) labelEl.append(el("span", { className: "field-hint edited" }, `Edited (AI: ${o[k] ?? "null"})`));
-      else if (unsure) labelEl.append(el("span", { className: "field-hint unsure" }, "AI unsure"));
-      inputs[k] = el("input", { id: `f_${k}`, value: d[k] ?? "", disabled: closed });
-      grid.append(el("div", { className: "field" + (unsure ? " unsure" : "") }, labelEl, inputs[k]));
+      const hasAi = o[k] !== null && o[k] !== undefined && String(o[k]) !== "";
+      const badge = edited
+        ? el("span", { className: "tag info" }, "Human edited")
+        : unsure
+          ? el("span", { className: "tag warn" }, "AI unsure")
+          : hasAi
+            ? el("span", { className: "tag slate" }, "AI")
+            : null;
+      inputs[k] = el("input", { id: `fld_${k}`, value: d[k] ?? "", disabled: closed, placeholder: "—" });
+      fieldWraps[k] = el("div", { className: "field" + (edited ? " edited" : unsure ? " unsure" : "") },
+        el("label", { htmlFor: `fld_${k}` }, el("span", {}, labelize(k)), badge),
+        inputs[k],
+        edited ? el("div", { className: "orig-caption" }, `AI originally read: ${o[k] ?? "null"}`) : null
+      );
+      grid.append(fieldWraps[k]);
     }
-    rightBody.append(el("div", { className: "section" }, el("h3", {}, group.title), grid));
+    reviewStack.append(el("div", { className: "form-box" },
+      el("div", { className: "form-box-head" }, el("h3", {}, group.title)),
+      grid
+    ));
   }
 
-  // Line items table
+  // Line items
   const itemRows = [];
   const tbody = el("tbody", {});
   const addLine = (it = {}) => {
     const r = {};
     const tr = el("tr", {});
     for (const col of ITEM_COLS) {
-      r[col.key] = el("input", {
-        value: it[col.key] ?? "",
-        placeholder: col.label,
-        ariaLabel: col.label,
-        disabled: closed,
-      });
-      tr.append(el("td", { className: col.cls }, r[col.key]));
+      r[col.key] = el("input", { value: it[col.key] ?? "", placeholder: col.label, ariaLabel: col.label, disabled: closed });
+      tr.append(el("td", { style: `width:${col.width}` }, r[col.key]));
     }
-    const delBtn = el("button", {
-      type: "button",
-      className: "btn-reject btn-sm",
-      title: "Remove line",
-      disabled: closed,
-      onClick: () => {
-        const idx = itemRows.indexOf(r);
-        if (idx >= 0) itemRows.splice(idx, 1);
-        tr.remove();
-        syncDirtyState();
-      },
-    }, "×");
-    tr.append(el("td", {}, delBtn));
+    tr.append(el("td", { style: "width:30px;text-align:center" },
+      el("button", {
+        type: "button", className: "icon-btn", style: "width:26px;height:26px;color:var(--err)",
+        title: "Remove line", disabled: closed,
+        onClick: () => {
+          const i = itemRows.indexOf(r);
+          if (i >= 0) itemRows.splice(i, 1);
+          tr.remove();
+          syncState();
+        },
+      }, icon("x", 13))
+    ));
     itemRows.push(r);
     tbody.append(tr);
   };
   (d.items || []).forEach(addLine);
 
-  const itemsTable = el("table", { className: "items-table" },
-    el("thead", {}, el("tr", {}, ...ITEM_COLS.map(c => el("th", { className: c.cls }, c.label)), el("th", {}, ""))),
-    tbody
-  );
-  const itemsSection = el("div", { className: "section" },
-    el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px" },
-      el("h3", { style: "margin:0" }, "Line Items"),
-      !closed ? el("button", { type: "button", className: "btn-secondary btn-sm", onClick: () => { addLine({}); syncDirtyState(); } }, "+ Add line") : null
+  reviewStack.append(el("div", { className: "form-box" },
+    el("div", { className: "form-box-head" },
+      el("h3", {}, `Line Items (${(d.items || []).length})`),
+      !closed ? el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => { addLine({}); syncState(); } }, "+ Add line") : null
     ),
-    el("div", { className: "table-wrap" }, itemsTable)
-  );
-  rightBody.append(itemsSection);
+    el("div", { className: "table-wrap" },
+      el("table", { className: "items-table" },
+        el("thead", {}, el("tr", {}, ...ITEM_COLS.map(c => el("th", { style: `width:${c.width}` }, c.label)), el("th", {}))),
+        tbody
+      )
+    )
+  ));
 
   const collectData = () => {
     const next = { ...d };
@@ -819,186 +2002,402 @@ function renderWorkbench(v) {
       .filter(obj => Object.values(obj).some(Boolean));
     return next;
   };
-
   const isDirty = () => {
     const origItems = d.items || [];
     if (ALL_FIELDS.some(k => inputs[k].value !== String(d[k] ?? ""))) return true;
     if (itemRows.length !== origItems.length) return true;
-    return itemRows.some((r, idx) => ITEM_COLS.some(c => r[c.key].value !== String(origItems[idx]?.[c.key] ?? "")));
+    return itemRows.some((r, i) => ITEM_COLS.some(c => r[c.key].value !== String(origItems[i]?.[c.key] ?? "")));
   };
 
-  const dirtyChip = el("span", { className: "dirty-chip", style: "display:none" }, "Unsaved changes — save before approving");
-  const approveBtn = el("button", { type: "button", className: "btn-approve" }, "Approve invoice");
-  const rejectBtn = el("button", { type: "button", className: "btn-reject", disabled: closed }, "Reject invoice");
+  const saveBar = el("div", { className: "save-bar" });
+  const dirtyMsg = el("span", { style: "font-size:12.5px;color:var(--muted)" }, "All edits saved.");
+  const saveBtn = el("button", {
+    type: "button", className: "btn btn-primary btn-sm",
+    onClick: async () => {
+      saveBtn.disabled = true;
+      try {
+        const updated = await sendJson(`/api/invoices/${v.id}`, "PUT", collectData());
+        replaceInvoice(updated);
+        toast(`Saved & re-validated #${updated.id} (${STATUS_LABELS[updated.status] || updated.status}).`, "ok");
+        render();
+      } catch (e) {
+        toast(e.message, "err");
+        saveBtn.disabled = false;
+      }
+    },
+  }, "Save & Re-validate");
+  const resetBtn = el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => render() }, "Discard edits");
+  if (!closed) {
+    saveBar.append(dirtyMsg, el("div", { style: "display:flex;gap:8px" }, resetBtn, saveBtn));
+    reviewStack.append(saveBar);
+  }
+
+  // Decision safeguards card
   const confirmCb = el("input", { type: "checkbox", disabled: closed });
   const commentBox = el("textarea", {
     disabled: closed,
     placeholder: needsComment
-      ? "Required: describe what you checked for uncertain fields / potential duplicate, or give a reject reason."
-      : "Optional comment for approval; required reason for rejection.",
+      ? "Required before approval: describe what you verified for potential duplicates or uncertain fields (or give a reject reason)."
+      : "Optional note on approval · Required reason when rejecting.",
   });
-  const blockReasonEl = el("p", { className: "decision-note" });
+  const approveBtn = el("button", { type: "button", className: "btn btn-approve" }, icon("check", 14), "Approve invoice");
+  const rejectBtn = el("button", { type: "button", className: "btn btn-reject", disabled: closed }, icon("x", 14), "Reject invoice");
+  const blockNote = el("p", { className: "decision-note" });
 
-  function syncDirtyState() {
+  function syncState() {
     const dirty = !closed && isDirty();
-    dirtyChip.style.display = dirty ? "inline-flex" : "none";
-    const blockedReasons = [];
-    if (closed) blockedReasons.push(`Invoice is already ${v.stored_status}.`);
+    if (!closed) {
+      saveBar.className = "save-bar" + (dirty ? " dirty" : "");
+      dirtyMsg.textContent = dirty ? "Unsaved changes — save & re-validate before approving." : "No unsaved edits.";
+      dirtyMsg.style.color = dirty ? "var(--warn)" : "var(--muted)";
+      resetBtn.disabled = !dirty;
+    }
+    const reasons = [];
+    if (closed) reasons.push(`Closed (${v.stored_status}).`);
     else {
-      if (v.stored_status === "PROCESSING_FAILED" || v.issues.length) blockedReasons.push("Fix all validation issues first.");
-      if (hasExactDup) blockedReasons.push("Exact duplicate cannot be approved.");
-      if (dirty) blockedReasons.push("Save your edits first.");
-      if (!confirmCb.checked) blockedReasons.push("Tick the confirmation box.");
+      if (v.stored_status === "PROCESSING_FAILED" || v.issues.length) reasons.push("Resolve all validation errors.");
+      if (hasExactDup) reasons.push("Exact duplicate cannot be approved.");
+      if (dirty) reasons.push("Save edits first.");
+      if (!confirmCb.checked) reasons.push("Tick the clerk confirmation box.");
     }
-    approveBtn.disabled = blockedReasons.length > 0;
-    blockReasonEl.textContent = blockedReasons.length
-      ? "Approval blocked: " + blockedReasons.join(" ")
-      : "Ready for your decision. Approval records your sign-off only; no payment is sent.";
+    approveBtn.disabled = reasons.length > 0;
+    blockNote.textContent = reasons.length
+      ? `Approval blocked: ${reasons.join(" ")}`
+      : "Checks passed. Clicking Approve records your sign-off only — no payment is sent.";
   }
 
-  Object.values(inputs).forEach(inp => inp.addEventListener("input", syncDirtyState));
-  tbody.addEventListener("input", syncDirtyState);
-  confirmCb.addEventListener("change", syncDirtyState);
+  Object.values(inputs).forEach(inp => inp.addEventListener("input", syncState));
+  tbody.addEventListener("input", syncState);
+  confirmCb.addEventListener("change", syncState);
 
-  if (!closed) {
-    rightBody.append(el("div", { className: "save-bar" },
-      el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
-        el("button", {
-          type: "button",
-          className: "btn-primary",
-          onClick: async () => {
-            setMsg("Saving and re-validating…", "info");
-            try {
-              const updated = await sendJson(`/api/invoices/${v.id}`, "PUT", collectData());
-              setMsg(`Saved invoice #${updated.id}. Status: ${STATUS_LABELS[updated.status] || updated.status}.`, "ok");
-              await loadInvoices();
-              renderWorkbench(updated);
-            } catch { /* shown */ }
-          },
-        }, "Save & Re-validate"),
-        el("button", {
-          type: "button",
-          className: "btn-secondary",
-          onClick: () => renderWorkbench(v),
-        }, "Reset edits")
-      ),
-      dirtyChip
-    ));
-  }
-
-  const doDecision = async (approve) => {
-    if (approve && isDirty()) {
-      setMsg("Save your changes before approving.", "err");
-      return;
-    }
-    setMsg(approve ? "Recording approval…" : "Recording rejection…", "info");
+  const decide = async approve => {
+    if (approve && isDirty()) { toast("Save your changes before approving.", "warn"); return; }
+    approveBtn.disabled = true; rejectBtn.disabled = true;
     try {
       const updated = await sendJson(`/api/invoices/${v.id}/decision`, "POST", {
-        approve,
-        confirmed: confirmCb.checked,
-        comment: commentBox.value,
+        approve, confirmed: confirmCb.checked, comment: commentBox.value,
       });
-      setMsg(`Invoice #${updated.id} marked as ${updated.status}.`, "ok");
+      toast(`Invoice #${updated.id} marked ${updated.status}.`, approve ? "ok" : "warn");
       await loadInvoices();
-      renderWorkbench(updated);
-    } catch { /* shown */ }
-  };
-  approveBtn.addEventListener("click", () => doDecision(true));
-  rejectBtn.addEventListener("click", () => doDecision(false));
-
-  const decisionCard = el("div", { className: "decision-card" },
-    el("h3", {}, "Clerk Decision & Safeguards"),
-    el("div", { className: "checks" },
-      el("span", { className: "check-pill " + (v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "fail" : "pass") },
-        v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "Validation failed" : "Validation passed"),
-      el("span", { className: "check-pill " + (hasExactDup ? "fail" : v.duplicates.length ? "warn" : "pass") },
-        hasExactDup ? "Exact duplicate" : v.duplicates.length ? "Potential duplicate" : "No duplicate"),
-      el("span", { className: "check-pill " + (unsureSet.size ? "warn" : "pass") },
-        unsureSet.size ? `${unsureSet.size} unsure field(s)` : "All fields confident")
-    ),
-    el("label", { className: "confirm-row" }, confirmCb, "I compared all extracted fields, line items, and totals against the original invoice."),
-    commentBox,
-    el("div", { className: "decision-btns" }, approveBtn, rejectBtn),
-    blockReasonEl
-  );
-  rightBody.append(decisionCard);
-
-  // Audit history
-  const timeline = el("div", { className: "timeline" });
-  (v.history || []).forEach(h => {
-    let summary = "";
-    if (h.detail?.comment) summary = `Comment: "${h.detail.comment}"`;
-    else if (h.action === "CORRECT") {
-      const changed = diffKeys(h.detail?.before, h.detail?.after);
-      summary = changed.length ? `Edited fields: ${changed.map(labelize).join(", ")}` : "Updated line items / saved values";
-    } else if (h.action === "UPLOAD") {
-      summary = `Uploaded ${h.detail?.filename || v.filename}${h.detail?.mock ? " (mock extraction)" : ""}`;
+    } catch (e) {
+      toast(e.message, "err");
+      rejectBtn.disabled = closed;
+      syncState();
     }
-    timeline.append(el("div", { className: `event ${h.action}` },
-      el("div", { className: "event-top" },
-        el("span", {}, `${h.action} · ${h.who}`),
-        el("span", { className: "event-time" }, fmtTime(h.at))
-      ),
-      summary ? el("div", { className: "event-detail" }, summary) : null
-    ));
-  });
-  rightBody.append(el("div", { className: "section" }, el("h3", {}, "Audit History"), timeline));
+  };
+  approveBtn.addEventListener("click", () => decide(true));
+  rejectBtn.addEventListener("click", () => decide(false));
 
-  const rightPane = el("div", { className: "card" },
-    el("div", { className: "pane-head" },
-      el("h2", {}, `Invoice #${v.id} Review`),
-      el("div", {},
-        el("span", { className: `pill ${v.status}` }, STATUS_LABELS[v.status] || v.status),
-        d.mock ? el("span", { className: "pill tag-warn" }, "MOCK DATA") : null
+  reviewStack.append(el("div", { className: "decision-box" },
+    el("h3", {}, "Clerk Decision & Safeguards"),
+    el("div", { className: "check-row" },
+      el("span", { className: "tag " + (v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "err" : "ok") }, v.issues.length || v.stored_status === "PROCESSING_FAILED" ? "Validation failed" : "Validation passed"),
+      el("span", { className: "tag " + (hasExactDup ? "err" : v.duplicates.length ? "warn" : "ok") }, hasExactDup ? "Exact duplicate" : v.duplicates.length ? "Potential duplicate" : "No duplicate"),
+      el("span", { className: "tag " + (unsureSet.size ? "warn" : "ok") }, unsureSet.size ? `${unsureSet.size} unsure field(s)` : "AI confident")
+    ),
+    el("label", { className: "confirm-label" }, confirmCb, "I compared all extracted fields, line items, and totals against the original invoice."),
+    commentBox,
+    el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, approveBtn, rejectBtn),
+    blockNote
+  ));
+
+  // Audit timeline
+  reviewStack.append(el("div", { className: "form-box" },
+    el("div", { className: "form-box-head" }, el("h3", {}, "Audit Timeline")),
+    el("div", { className: "timeline" }, ...(v.history || []).map(h => {
+      const ic = h.action === "APPROVED" ? "check" : h.action === "REJECTED" ? "x" : h.action === "CORRECT" ? "edit" : "upload";
+      let desc = "";
+      if (h.detail?.comment) desc = `“${h.detail.comment}”`;
+      else if (h.action === "CORRECT") {
+        const ch = diffKeys(h.detail?.before, h.detail?.after);
+        desc = ch.length ? `Edited: ${ch.map(labelize).join(", ")}` : "Saved line items / values";
+      } else if (h.action === "UPLOAD") {
+        desc = `Uploaded ${h.detail?.filename || v.filename}${h.detail?.mock ? " (mock mode)" : ""}`;
+      }
+      return el("div", { className: "tl-item" },
+        el("div", { className: `tl-dot ${h.action}` }, icon(ic, 12)),
+        el("div", { className: "tl-body" },
+          el("div", { className: "tl-top" }, el("span", { className: "tl-action" }, `${h.action} · ${h.who}`), el("span", { className: "tl-time" }, fmtTime(h.at))),
+          desc ? el("div", { className: "tl-desc" }, desc) : null
+        )
+      );
+    }))
+  ));
+
+  syncState();
+
+  return el("div", { style: "display:flex;flex-direction:column;gap:14px" },
+    el("div", { className: "detail-head" },
+      el("div", { className: "detail-title" },
+        el("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => go(state.prevRoute || "inbox") }, icon("back", 14), "Back"),
+        el("h1", {}, `Invoice #${v.id}`),
+        statusPill(v.status),
+        d.mock ? el("span", { className: "tag warn" }, "MOCK DATA") : null,
+        d.invoice_number ? el("button", {
+          type: "button", className: "btn btn-ghost btn-sm mono",
+          title: "Copy invoice number",
+          onClick: () => navigator.clipboard?.writeText(d.invoice_number).then(() => toast(`Copied ${d.invoice_number}`, "ok")),
+        }, icon("copy", 12), d.invoice_number) : null
+      ),
+      el("div", { style: "display:flex;gap:6px" },
+        el("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: idx <= 0, onClick: () => openInvoice(state.invoices[idx - 1].id) }, "Prev"),
+        el("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: idx < 0 || idx >= state.invoices.length - 1, onClick: () => openInvoice(state.invoices[idx + 1].id) }, "Next")
       )
     ),
-    rightBody
+    el("div", { className: "split" },
+      leftPane,
+      el("div", { className: "card" },
+        el("div", { className: "card-head" },
+          el("div", {}, el("h2", {}, d.vendor_name || "Unidentified Vendor"), el("p", {}, `Uploaded ${fmtTime(v.created_at) || "—"}`)),
+          el("strong", { className: "mono", style: "font-size:15px" }, fmtMoney(d.total, d.currency))
+        ),
+        reviewStack
+      )
+    )
   );
-
-  workEl.className = "open";
-  workEl.replaceChildren(leftPane, rightPane);
-  syncDirtyState();
 }
 
-// Upload handling (click + drag-and-drop)
-fileInput.addEventListener("change", () => {
-  dropTitle.textContent = fileInput.files[0]
-    ? `Selected: ${fileInput.files[0].name}`
-    : "Drop an invoice PDF, PNG, or JPG here — or click to browse";
-});
-["dragenter", "dragover"].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add("drag"); }));
-["dragleave", "drop"].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove("drag"); }));
-dropzone.addEventListener("drop", e => {
-  if (e.dataTransfer.files?.length) {
-    fileInput.files = e.dataTransfer.files;
-    dropTitle.textContent = `Selected: ${fileInput.files[0].name}`;
-  }
-});
+function makeWarnCard(sev, title, g, actionEl = null) {
+  return el("div", { className: `warn-card ${sev}` },
+    el("div", { className: "warn-top" },
+      el("div", { className: "warn-title" }, icon("alert", 15), el("span", {}, title)),
+      el("div", { style: "display:flex;align-items:center;gap:6px" },
+        el("span", { className: `tag ${sev === "HIGH" ? "err" : "warn"}` }, g.req),
+        actionEl
+      )
+    ),
+    el("div", { className: "warn-grid" },
+      el("div", {}, el("strong", {}, "What happened"), g.what),
+      el("div", {}, el("strong", {}, "Why it matters"), g.why),
+      el("div", {}, el("strong", {}, "What to check"), g.check)
+    )
+  );
+}
 
-uploadBtn.addEventListener("click", async () => {
+/* ================= MAIN RENDER ================= */
+function render() {
+  renderSidebar();
+  updateChrome();
+  const host = document.getElementById("view");
+  if (state.loading) { host.replaceChildren(renderSkeleton()); return; }
+  if (state.loadError) {
+    host.replaceChildren(el("div", { className: "card" },
+      el("div", { className: "empty-state" },
+        el("div", { className: "empty-icon", style: "background:var(--err-soft);color:var(--err)" }, icon("alert", 20)),
+        el("h3", {}, "Could not load invoices"),
+        el("p", {}, state.loadError),
+        el("button", { type: "button", className: "btn btn-primary btn-sm", style: "margin-top:6px", onClick: loadInvoices }, icon("refresh", 13), "Retry")
+      )
+    ));
+    return;
+  }
+  const map = {
+    overview: renderOverview,
+    inbox: () => renderQueueView("inbox"),
+    review: () => renderQueueView("review"),
+    duplicates: renderDuplicatesView,
+    vendors: renderVendorsView,
+    history: renderHistoryView,
+    settings: renderSettingsView,
+    detail: renderDetailView,
+  };
+  host.replaceChildren((map[state.route] || renderOverview)());
+}
+
+function replaceInvoice(updated) {
+  const idx = state.invoices.findIndex(x => x.id === updated.id);
+  if (idx >= 0) state.invoices[idx] = updated;
+  else state.invoices.unshift(updated);
+}
+
+async function loadMeta() {
+  try {
+    state.meta = await api("/api/meta");
+    updateChrome();
+  } catch { /* ignore */ }
+}
+
+async function loadInvoices() {
+  state.loadError = null;
+  try {
+    state.invoices = await api("/api/invoices");
+  } catch (e) {
+    state.loadError = e.message;
+  } finally {
+    state.loading = false;
+    render();
+  }
+}
+
+/* ================= UPLOAD EXPERIENCE (honest real states, no fake %) ================= */
+let procTimer = null;
+function openUploadModal() {
+  document.getElementById("uploadModal").classList.remove("hidden");
+  document.getElementById("uploadErr").classList.add("hidden");
+  document.getElementById("procPanel").classList.add("hidden");
+}
+function closeUploadModal() {
+  if (procTimer) return; // avoid closing mid-flight
+  document.getElementById("uploadModal").classList.add("hidden");
+}
+
+function showSelectedFile(file) {
+  const info = document.getElementById("uploadFileInfo");
+  if (!file) {
+    info.classList.add("hidden");
+    document.getElementById("dropTitle").textContent = "Drop a PDF, PNG, or JPG here — or click to browse";
+    return;
+  }
+  const kb = file.size >= 1048576 ? `${(file.size / 1048576).toFixed(2)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+  document.getElementById("dropTitle").textContent = file.name;
+  info.classList.remove("hidden");
+  info.replaceChildren(el("strong", {}, file.name), el("span", { className: "mono" }, kb));
+}
+
+function renderProcSteps(stage, elapsedSec) {
+  const panel = document.getElementById("procPanel");
+  panel.classList.remove("hidden");
+  const modelTxt = state.meta?.mock_ai ? "mock placeholder extractor" : `Gemini (${state.meta?.model || "gemini-3.5-flash-lite"})`;
+  const steps = [
+    ["Uploading file & verifying magic bytes", stage > 1 ? "done" : "active"],
+    [`Extracting structured fields via ${modelTxt} (${elapsedSec}s elapsed)`, stage > 2 ? "done" : stage === 2 ? "active" : ""],
+    ["Running Python validation & duplicate checks", stage > 3 ? "done" : stage === 3 ? "active" : ""],
+  ];
+  panel.replaceChildren(...steps.map(([label, st]) =>
+    el("div", { className: `proc-step ${st}` },
+      st === "active" ? el("span", { className: "spin" }) : st === "done" ? icon("checkCircle", 14) : el("span", { className: "status-dot" }),
+      el("span", {}, label)
+    )
+  ));
+}
+
+async function submitUpload() {
+  const fileInput = document.getElementById("fileInput");
   const f = fileInput.files[0];
-  if (!f) { setMsg("Choose a PDF, PNG, or JPG invoice first.", "err"); return; }
-  uploadBtn.disabled = true;
-  setMsg(`Uploading and extracting "${f.name}"…`, "info");
+  const errBox = document.getElementById("uploadErr");
+  errBox.classList.add("hidden");
+  if (!f) {
+    errBox.textContent = "Please choose a PDF, PNG, or JPG invoice file first.";
+    errBox.classList.remove("hidden");
+    return;
+  }
+  const btn = document.getElementById("uploadSubmitBtn");
+  const cancelBtn = document.getElementById("uploadCancelBtn");
+  btn.disabled = true; cancelBtn.disabled = true;
+  const start = Date.now();
+  renderProcSteps(2, "0.0");
+  procTimer = setInterval(() => renderProcSteps(2, ((Date.now() - start) / 1000).toFixed(1)), 200);
+
   try {
     const body = new FormData();
     body.append("file", f);
     const inv = await api("/api/invoices", { method: "POST", body });
-    fileInput.value = "";
-    dropTitle.textContent = "Drop an invoice PDF, PNG, or JPG here — or click to browse";
+    clearInterval(procTimer); procTimer = null;
+    renderProcSteps(4, ((Date.now() - start) / 1000).toFixed(1));
+    fileInput.value = ""; showSelectedFile(null);
     await loadInvoices();
-    selectedId = inv.id;
-    drawQueue(false);
-    renderWorkbench(inv);
-    setMsg(`Uploaded invoice #${inv.id}. Status: ${STATUS_LABELS[inv.status] || inv.status}.`, inv.status === "PROCESSING_FAILED" ? "err" : "ok");
-  } catch { /* message shown */ }
-  finally { uploadBtn.disabled = false; }
+    closeUploadModal();
+    openInvoice(inv.id);
+    toast(`Processed #${inv.id}: ${STATUS_LABELS[inv.status] || inv.status}`, inv.status === "PROCESSING_FAILED" ? "err" : inv.status === "READY_FOR_APPROVAL" ? "ok" : "warn");
+  } catch (e) {
+    clearInterval(procTimer); procTimer = null;
+    document.getElementById("procPanel").classList.add("hidden");
+    errBox.textContent = e.message;
+    errBox.classList.remove("hidden");
+  } finally {
+    btn.disabled = false; cancelBtn.disabled = false;
+  }
+}
+
+/* ================= NOTIFICATIONS ================= */
+function renderNotifications() {
+  const list = document.getElementById("notifList");
+  const items = state.invoices.filter(i => ["NEEDS_REVIEW", "DUPLICATE_FLAGGED", "PROCESSING_FAILED"].includes(i.status));
+  if (!items.length) {
+    list.replaceChildren(el("div", { className: "empty-state", style: "padding:20px" }, el("p", {}, "No active warnings or duplicates.")));
+    return;
+  }
+  list.replaceChildren(...items.map(i => el("button", {
+    type: "button", className: "popover-item",
+    onClick: () => openInvoice(i.id),
+  },
+    el("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:6px" },
+      el("strong", { style: "font-size:12.5px;color:var(--ink)" }, `#${i.id} · ${i.data?.vendor_name || i.filename}`),
+      el("span", { className: `tag ${i.status === "NEEDS_REVIEW" ? "warn" : "err"}` }, STATUS_LABELS[i.status] || i.status)
+    ),
+    el("span", { style: "font-size:11.5px;color:var(--muted)" },
+      i.duplicates.length ? `${i.duplicates[0].kind} duplicate of #${i.duplicates[0].id}` :
+      i.issues.length ? `${labelize(i.issues[0].field)}: ${i.issues[0].message}` :
+      i.data?.error || "Review required"
+    )
+  )));
+}
+
+/* ================= WIRE STATIC CONTROLS ================= */
+document.getElementById("menuBtn").append(icon("menu", 17));
+document.getElementById("searchIconHost").append(icon("search", 14));
+document.getElementById("helpBtn").append(icon("help", 17));
+document.getElementById("topUploadBtn").append(icon("upload", 14), "Upload");
+document.getElementById("uploadCloseBtn").append(icon("x", 16));
+document.getElementById("helpCloseBtn").append(icon("x", 16));
+document.getElementById("dropIconHost").append(icon("upload", 24));
+
+document.getElementById("menuBtn").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.toggle("open");
+  document.getElementById("scrim").classList.toggle("show");
+});
+document.getElementById("scrim").addEventListener("click", closeMobileNav);
+document.getElementById("topUploadBtn").addEventListener("click", openUploadModal);
+document.getElementById("uploadCloseBtn").addEventListener("click", closeUploadModal);
+document.getElementById("uploadCancelBtn").addEventListener("click", closeUploadModal);
+document.getElementById("uploadSubmitBtn").addEventListener("click", submitUpload);
+document.getElementById("helpBtn").addEventListener("click", () => document.getElementById("helpModal").classList.remove("hidden"));
+document.getElementById("helpCloseBtn").addEventListener("click", () => document.getElementById("helpModal").classList.add("hidden"));
+document.getElementById("helpOkBtn").addEventListener("click", () => document.getElementById("helpModal").classList.add("hidden"));
+
+document.getElementById("notifBtn").addEventListener("click", () => {
+  const pop = document.getElementById("notifPopover");
+  if (pop.classList.contains("hidden")) { renderNotifications(); pop.classList.remove("hidden"); }
+  else pop.classList.add("hidden");
+});
+document.getElementById("notifCloseBtn").addEventListener("click", () => document.getElementById("notifPopover").classList.add("hidden"));
+
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("fileInput");
+fi.addEventListener("change", () => showSelectedFile(fi.files[0]));
+["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add("drag"); }));
+["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove("drag"); }));
+dz.addEventListener("drop", e => {
+  if (e.dataTransfer.files?.length) { fi.files = e.dataTransfer.files; showSelectedFile(fi.files[0]); }
 });
 
-searchInput.addEventListener("input", () => drawQueue(false));
-statusFilter.addEventListener("change", () => { renderCounts(); drawQueue(false); });
-document.getElementById("refreshBtn").addEventListener("click", () => { setMsg("Refreshing…", "info"); loadInvoices().then(() => setMsg("", "info")); });
+document.getElementById("globalSearch").addEventListener("input", e => {
+  state.search = e.target.value;
+  if (!["inbox", "review"].includes(state.route) && state.search.trim()) {
+    state.route = "inbox";
+    state.prevRoute = "inbox";
+  }
+  render();
+});
 
+document.addEventListener("keydown", e => {
+  const inInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+  if (e.key === "Escape") {
+    document.getElementById("notifPopover").classList.add("hidden");
+    document.getElementById("helpModal").classList.add("hidden");
+    closeUploadModal();
+    if (state.route === "detail" && !inInput) go(state.prevRoute || "inbox");
+  } else if (e.key === "/" && !inInput) {
+    e.preventDefault();
+    document.getElementById("globalSearch").focus();
+  } else if ((e.key === "u" || e.key === "U") && !inInput && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    openUploadModal();
+  }
+});
+
+// Boot
+render();
 loadMeta();
 loadInvoices();
 </script>
